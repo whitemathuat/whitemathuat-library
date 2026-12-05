@@ -13,19 +13,10 @@ const $ = (id) => document.getElementById(id);
 // info = sách (slug, lang...), host = trang đọc (xem js/voice-player.js),
 // hooks = { onPosition(force), onPlaying(playing) } (không bắt buộc).
 export function setupVoice(info, host, hooks = {}) {
-  let voiceKey = "";
-  const select = $("pl-voice");
-  // Điền danh sách giọng của một ngôn ngữ, trả về giọng được chọn (giọng đã nhớ, hoặc giọng đầu tiên).
-  function fillVoices(lang) {
-    const voices = voicesFor(lang);
-    voiceKey = `dang-doc:voice:${voices[0].lang}`;
-    const saved = localStorage.getItem(voiceKey);
-    const chosen = voices.some((v) => v.id === saved) ? saved : voices[0].id;
-    select.replaceChildren();
-    for (const v of voices) select.add(new Option(v.label, v.id, false, v.id === chosen));
-    return chosen;
-  }
-  const voice = fillVoices(info.lang);
+  const voices = voicesFor(info.lang);
+  const voiceKey = `dang-doc:voice:${voices[0].lang}`;
+  const savedVoice = localStorage.getItem(voiceKey);
+  const voice = voices.some((v) => v.id === savedVoice) ? savedVoice : voices[0].id;
   const savedRate = Number(localStorage.getItem("dang-doc:speed"));
   const rate = SPEEDS.includes(savedRate) ? savedRate : 1;
   let paras = []; // các đoạn của chương đang hiện (để tính tiến độ)
@@ -34,6 +25,9 @@ export function setupVoice(info, host, hooks = {}) {
   let wasPlaying = false;
   let media = null; // màn hình khóa (tạo sau trình phát)
 
+  // Chọn giọng
+  const select = $("pl-voice");
+  for (const v of voices) select.add(new Option(v.label, v.id, false, v.id === voice));
   $("pl-speed").textContent = speedLabel(rate);
 
   // Tiến độ: "Đoạn x / y", thanh màu vàng, thời gian còn lại ước chừng
@@ -148,10 +142,6 @@ export function setupVoice(info, host, hooks = {}) {
 
   return {
     player,
-    // Sách vừa được đổi ngôn ngữ: đổi danh sách giọng và đọc tiếp bằng giọng mới.
-    setLanguage(lang) {
-      player.setVoice(fillVoices(lang));
-    },
     // Trang vừa hiện chương i với các đoạn `list`.
     chapterShown(i, list) {
       paras = list;
