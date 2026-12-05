@@ -44,6 +44,8 @@
       <p class="chapter-num" id="chapter-num"></p>
       <h2 id="chapter-title"></h2>
       <p class="listen-hint">Chạm vào đoạn bất kỳ để nghe từ đó</p>
+      <!-- "Nghe tiếp từ chương X": chỗ nghe nhớ trên máy này hoặc máy khác (js/listen-position.js); không tự phát -->
+      <button type="button" class="resume" id="resume" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span id="resume-text"></span></button>
       <!-- Chữ của chương: mỗi đoạn một <p class="para" data-i="số thứ tự">; đoạn đang nghe có thêm class "speaking" -->
       <div class="chapter-text" id="chapter-text"></div>
       <nav class="chapter-nav" aria-label="Chuyển chương">

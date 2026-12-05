@@ -2,10 +2,13 @@
 // trình duyệt (js/epub-book.js), hiện mục lục và chữ của một chương.
 // Mỗi đoạn là một <p class="para" data-i="số thứ tự"> (dòng tiêu đề thêm class "heading"):
 // bước B (trình phát) sẽ bấm vào đoạn để nghe từ đó và tô sáng đoạn đang đọc.
-// Chương đang xem được nhớ trong máy này (localStorage) và trên địa chỉ trang (?chuong=).
+// Chương đang xem nằm trên địa chỉ trang (?chuong=). Chỗ đang nghe (chương + đoạn) được nhớ trong máy
+// và trên máy chủ cho mọi máy (bước C, js/listen-position.js); mở sách thì hiện nút "Nghe tiếp từ ...".
 // Trình phát giọng đọc (bước B): js/voice-ui.js; trang này là "host" của nó (xem js/voice-player.js).
 import { openEpub } from "./epub-book.js";
 import { setupVoice } from "./voice-ui.js";
+import { createPositionSync } from "./listen-position.js";
+import { resumeLabel } from "./position-helpers.js";
 import { LANG_LABELS, readerParams, clampChapter, chapterView } from "./dang-doc-helpers.js";
 
 const $ = (id) => document.getElementById(id);
@@ -14,7 +17,8 @@ const params = readerParams(location.search);
 const info = books.find((b) => b.slug === params.slug);
 const reader = { epub: null, chapter: 0, voice: null };
 const paraCache = new Map(); // số chương -> Promise<các đoạn> (giữ vài chương gần nhất)
-const memoryKey = `dang-doc:${params.slug}`;
+const sync = createPositionSync(params.slug);
+let active = false; // người dùng đã nghe hoặc đổi chương trong lần mở này (mới ghi chỗ nghe khi rời trang)
 
 $("offline").hidden = true;
 
@@ -105,8 +109,6 @@ async function showChapter(i, scroll) {
     showMessage(`Không đọc được chương này: ${err.message}`, "error");
   }
 
-  // Nhớ chỗ đang đọc
-  localStorage.setItem(memoryKey, String(i));
   history.replaceState(null, "", `?sach=${info.slug}&chuong=${i + 1}`);
   if (scroll) $("chapter").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -136,7 +138,7 @@ $("confirm-yes").addEventListener("click", async () => {
     });
     const reply = await res.json().catch(() => ({}));
     if (!res.ok || !reply.ok) throw new Error(reply.message || `Máy chủ trả lỗi ${res.status}`);
-    localStorage.removeItem(memoryKey);
+    sync.forget();
     $("confirm").hidden = true;
     showMessage(reply.message, "ok");
   } catch (err) {
@@ -169,14 +171,45 @@ async function start() {
   const lang = { vi: "vi", en: "en", zh: "zh" }[info.lang];
   if (lang) $("chapter-text").lang = lang; // để trình duyệt chọn đúng kiểu chữ (nhất là tiếng Trung)
   renderToc();
-  reader.voice = setupVoice(info, {
+  const host = {
     chapterCount: () => reader.epub.chapters.length,
     chapterTitle: (i) => reader.epub.chapters[i].title,
     paragraphs,
     showChapter,
+  };
+  reader.voice = setupVoice(info, host, {
+    onPosition(force) {
+      active = true;
+      $("resume").hidden = true; // đã nghe / đổi chương: thôi nhắc
+      sync.note(reader.voice.player.state(), force);
+    },
   });
-  const remembered = Number(localStorage.getItem(memoryKey));
-  await showChapter(params.chapter ?? (Number.isInteger(remembered) ? remembered : 0), false);
+  const local = sync.local();
+  await showChapter(params.chapter ?? local?.chapter ?? 0, false);
+  offerResume(local);
+  // Máy khác có thể đã nghe xa hơn: hỏi máy chủ, chỗ mới hơn thắng
+  const best = await sync.best();
+  if (best && best !== local && !active) offerResume(best);
 }
+
+// Nút "Nghe tiếp từ ...": cùng chương thì đặt sẵn đoạn (bấm phát là nghe từ đó); bấm nút là nghe luôn.
+function offerResume(pos) {
+  const label = resumeLabel(pos, reader.chapter);
+  $("resume").hidden = !label;
+  if (!label) return;
+  $("resume-text").textContent = label;
+  if (pos.chapter === reader.chapter) reader.voice.player.cue(pos.para);
+  $("resume").onclick = () => {
+    $("resume").hidden = true;
+    reader.voice.player.goTo(pos.chapter, pos.para, true);
+  };
+}
+
+// Rời trang / tắt màn hình: nhớ chỗ nghe ngay (gửi kiểu keepalive, trang đóng vẫn gửi xong)
+function saveNow() {
+  if (active && reader.voice) sync.note(reader.voice.player.state(), true);
+}
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveNow());
+addEventListener("pagehide", saveNow);
 
 start();

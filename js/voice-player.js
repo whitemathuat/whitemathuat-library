@@ -2,8 +2,12 @@
 //
 // Cách chạy: chương được chia thành các khúc (js/voice-helpers.js makeChunks), mỗi khúc là một file MP3
 // lấy từ /api/voice. Chỉ có MỘT thẻ <audio>, đổi src liên tục từ khúc này sang khúc sau
-// (cần cho bước C: nghe khi khóa màn hình). Luôn tải trước khúc kế tiếp; tới khúc cuối chương thì
-// tải trước khúc đầu chương sau. File MP3 nằm trong bộ nhớ (object URL) và được bỏ khi không cần.
+// (cần để nghe khi khóa màn hình). Luôn tải trước 2 khúc kế tiếp (gần cuối chương thì cả khúc đầu
+// chương sau), để máy đang khóa không phải chờ mạng ở chỗ nối. File MP3 nằm trong bộ nhớ (object URL)
+// và được bỏ khi không cần.
+// Khóa màn hình (bước C): chuyển khúc / chuyển chương chỉ dựa vào sự kiện "ended" của <audio>
+// (không dùng hẹn giờ, không dựa vào cuộn trang). Nếu khúc sau chưa tải xong, <audio> phát tiếng
+// im lặng lặp lại ("cầu nối") cho tới khi có, vì iPhone có thể không cho phát tiếp khi <audio> đứng yên.
 //
 // host = trang đọc, cho biết:
 //   host.chapterCount(), host.chapterTitle(i), host.paragraphs(i) -> Promise<[{ text, heading }]>,
@@ -47,8 +51,11 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     want: false, // người dùng muốn đang phát
     loading: false,
     token: 0, // tăng mỗi lần đổi khúc: bỏ qua kết quả tải về muộn của lần trước
+    startPara: null, // đoạn sẽ nghe khi trang hiện xong chương được chọn (goTo)
   };
+  const AHEAD = 2; // số khúc tải trước
   const cache = new Map(); // "giọng\nchữ" -> Promise<object URL>
+  const ready = new Set(); // các khúc đã tải xong (chuyển sang không phải chờ mạng)
   const silent = URL.createObjectURL(new Blob([silentMp3(4)], { type: "audio/mpeg" }));
   let unlocked = false;
   let selfPauses = 0; // số lần chính bộ phát tạm dừng (để không hiểu nhầm là người dùng bấm dừng)
@@ -76,7 +83,7 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     if (!cache.has(key)) {
       const p = fetchAudio(chunk.text, st.voice);
       cache.set(key, p);
-      p.catch(() => cache.delete(key));
+      p.then(() => cache.get(key) === p && ready.add(key), () => cache.delete(key));
     }
     return cache.get(key);
   }
@@ -87,6 +94,7 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     for (const [key, p] of cache) {
       if (keep.has(key)) continue;
       cache.delete(key);
+      ready.delete(key);
       p.then((url) => URL.revokeObjectURL(url), () => {});
     }
   }
@@ -98,14 +106,27 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     return chunks[0] ?? null;
   }
 
-  // Tải trước khúc kế tiếp (hoặc khúc đầu chương sau) và dọn bộ nhớ.
+  // Tải trước AHEAD khúc kế tiếp (thêm khúc đầu chương sau nếu chương sắp hết) và dọn bộ nhớ.
   async function prefetch() {
     const { chunks, k, chapter } = st;
-    const next = chunks[k + 1] ?? (await firstChunkOf(chapter + 1).catch(() => null));
+    const next = chunks.slice(k + 1, k + 1 + AHEAD);
+    if (next.length < AHEAD) {
+      const first = await firstChunkOf(chapter + 1).catch(() => null);
+      if (first) next.push(first);
+    }
     if (st.chunks !== chunks || st.k !== k) return; // đã sang khúc khác
-    prune([chunks[k - 1], chunks[k], next]);
-    if (next) audioUrl(next).catch(() => {}); // lỗi sẽ báo khi thật sự tới khúc đó
+    prune([chunks[k - 1], chunks[k], ...next]);
+    for (const c of next) audioUrl(c).catch(() => {}); // lỗi sẽ báo khi thật sự tới khúc đó
   }
+
+  // Cầu nối: tiếng im lặng lặp lại trong lúc chờ khúc sau (giữ <audio> đang chạy khi khóa màn hình).
+  function bridge() {
+    st.inAudio = null;
+    audio.loop = true;
+    audio.src = silent;
+    audio.play().catch(() => {});
+  }
+  const bridging = () => audio.loop && audio.src === silent;
 
   // Đợi thẻ <audio> biết độ dài khúc (để tua tới giây nào đó).
   const metadata = () => (audio.readyState >= 1 ? Promise.resolve() : new Promise((r) => audio.addEventListener("loadedmetadata", r, { once: true })));
@@ -142,6 +163,7 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     }
     if (token !== st.token) return;
     events.onMessage("");
+    audio.loop = false;
     audio.src = url;
     st.inAudio = chunk;
     audio.defaultPlaybackRate = st.rate; // đổi src làm tốc độ về mặc định -> đặt lại
@@ -174,6 +196,8 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     if (st.chapter + 1 < host.chapterCount()) {
       host.showChapter(st.chapter + 1);
     } else {
+      hush(); // tắt tiếng im lặng của cầu nối
+      audio.loop = false;
       setState({ want: false, loading: false });
       events.onMessage("Đã nghe hết sách.");
     }
@@ -184,6 +208,7 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
   function unlock() {
     if (unlocked) return;
     unlocked = true;
+    audio.loop = false;
     audio.src = silent;
     audio.play().catch(() => {});
   }
@@ -191,9 +216,12 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
   // Khúc thật trong <audio> đúng là khúc đang nghe (không phải tiếng im lặng, không phải khúc cũ)
   const current = () => st.inAudio !== null && st.inAudio === st.chunks[st.k];
 
+  // Hết một khúc: sang khúc sau ngay trong sự kiện này (máy khóa màn hình vẫn chạy được).
   audio.addEventListener("ended", () => {
     if (!st.want || !current()) return;
-    if (st.k + 1 < st.chunks.length) playChunk(st.k + 1);
+    const next = st.chunks[st.k + 1];
+    if (!next || !ready.has(keyOf(next))) bridge(); // chưa tải xong, hoặc sang chương sau: giữ tiếng im lặng
+    if (next) playChunk(st.k + 1);
     else finishChapter();
   });
   audio.addEventListener("timeupdate", () => {
@@ -201,15 +229,64 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
   });
   audio.addEventListener("pause", () => {
     // Tạm dừng từ ngoài (tai nghe, cuộc gọi...): nút trên trang đổi theo
+    // Cuộc gọi đến cũng làm <audio> dừng: gọi xong, bấm phát (trên trang hoặc màn hình khóa) là nghe tiếp.
     if (selfPauses > 0) return void selfPauses--;
-    if (st.want && !st.loading && !audio.ended) setState({ want: false });
+    if (!st.want || audio.ended) return;
+    if (bridging()) {
+      st.token++; // đang chờ khúc sau mà bị dừng: bỏ luôn khúc đang tải
+      setState({ want: false, loading: false });
+    } else if (!st.loading) setState({ want: false });
   });
   audio.addEventListener("play", () => {
     if (!st.want && current()) setState({ want: true });
   });
 
+  function toggle() {
+    if (st.want) {
+      st.token++; // bỏ khúc đang tải dở
+      audio.pause();
+      setState({ want: false, loading: false });
+      return;
+    }
+    unlock();
+    setState({ want: true });
+    if (current() && !audio.ended) audio.play().catch(() => setState({ want: false }));
+    else start(st.para);
+  }
+
+  // Đặt sẵn chỗ nghe (đoạn i của chương đang hiện) mà không phát: bấm phát sẽ đọc từ đó.
+  function cue(i) {
+    if (st.want) return;
+    st.token++;
+    st.chunks = [];
+    st.k = -1;
+    st.inAudio = null;
+    setPara(i);
+  }
+
   return {
     state: () => ({ chapter: st.chapter, para: st.para, playing: st.want, voice: st.voice, rate: st.rate }),
+    toggle,
+    cue,
+    play: () => st.want || toggle(),
+    pause: () => st.want && toggle(),
+
+    // Tới chương `chapter`, đoạn `para` (nút "Nghe tiếp"); play = phát luôn.
+    goTo(chapter, para, play) {
+      if (play) {
+        unlock();
+        setState({ want: true });
+      }
+      if (chapter === st.chapter) {
+        if (play) {
+          setPara(para);
+          start(para);
+        } else cue(para);
+        return;
+      }
+      st.startPara = para;
+      host.showChapter(chapter, true);
+    },
 
     // Nghe từ đoạn i của chương đang hiện (bấm vào một đoạn).
     playFrom(i) {
@@ -217,19 +294,6 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
       setPara(i); // nhớ ngay: lỡ bấm dừng trong lúc tải, bấm phát lại vẫn đọc từ đoạn này
       setState({ want: true });
       start(i);
-    },
-
-    toggle() {
-      if (st.want) {
-        st.token++; // bỏ khúc đang tải dở
-        audio.pause();
-        setState({ want: false, loading: false });
-        return;
-      }
-      unlock();
-      setState({ want: true });
-      if (current() && !audio.ended) audio.play().catch(() => setState({ want: false }));
-      else start(st.para);
     },
 
     // Lùi/tới n giây; qua đầu/cuối khúc thì sang khúc trước/sau.
@@ -261,17 +325,19 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
 
     // Trang vừa hiện chương i (mục lục, nút chương, hoặc tự sang chương sau).
     chapterShown(i) {
+      const from = st.startPara ?? 0;
+      st.startPara = null;
       if (i === st.chapter && st.chunks.length) return;
       const changed = i !== st.chapter;
       st.chapter = i;
       if (!changed) return;
       st.token++;
-      hush();
+      if (!bridging()) hush(); // tự sang chương khi khóa màn hình: giữ tiếng im lặng tới khi có khúc mới
       st.chunks = [];
       st.k = -1;
       st.inAudio = null;
-      setPara(0);
-      if (st.want) start(0);
+      setPara(from);
+      if (st.want) start(from);
       else setState({ loading: false });
     },
   };

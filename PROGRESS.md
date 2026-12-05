@@ -2,7 +2,7 @@
 
 Short status page: rewrite it, do not append a diary. Verification details go in commit messages.
 
-## Where we are (2026-11-26)
+## Where we are (2026-12-05)
 - Live at https://whitemathuat-library.pages.dev (= `main`). Daily work on branch `dev`; it goes live only with `/len-mang`. What is not online yet: `git log online..HEAD --oneline`.
 - Generator is JavaScript (DECISIONS 4): `npm run parse`, `npm run covers`, `npm run build`, `npm run check`.
 - Look 2a done on all 3 pages (DECISIONS 5–7); login gate fixed (9); covers 600 px (8); test data cleaned (10).
@@ -23,15 +23,17 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 
 - Truyện + phim (2026-12-05): only these two (Anime/Manga/Game shelves removed). Design chosen = DECISIONS 22 (mockups in `docs/design-truyen-phim/`); nothing built yet.
 
-- "Đang đọc" listening page (DECISIONS 20, plan + design OK'd 2026-12-05). 4 steps, one plan each:
-  - Step A DONE on `dev` (DECISIONS 21): shelf `dang-doc/index.html` ("↑ Tải EPUB") + reader `dang-doc/doc.html?sach=<slug>`. Checked by machine; a real upload on the dev preview not yet tried. Shelf is empty for now.
-  - Step B DONE on `dev` (DECISIONS 23): player under the chapter (phone: bar at the bottom): play/pause, ±15 s, speed 0.75–2×, previous/next chapter, "Chương", voice per book language, tap a paragraph to listen from it, current paragraph highlighted and kept in view, goes on to the next chapter. Voice = official Azure Speech F0 (Edge voices dropped, DECISIONS 20). Checked by machine with a fake voice server (desktop + 375 px). **Waiting for the user:** make an Azure Speech key (free F0) and set 2 Cloudflare secrets `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` for Production AND Preview (guide step by step; never in chat), then a new dev deployment; until then the player says the voice is not set up yet.
-  - Step C next: lock-screen playback + controls (Media Session) on Android + iPhone, auto next chapter while locked, remember position on all devices.
+- "Đang đọc" listening page (DECISIONS 20). 4 steps; A–C done on `dev`, all checked by machine only (fake voice + fake KV, headless Edge desktop + 375 px):
+  - Step A (21): shelf `dang-doc/index.html` ("↑ Tải EPUB") + reader `dang-doc/doc.html?sach=<slug>`. Shelf is empty for now.
+  - Step B (23): player (play/pause, ±15 s, speed, chapters, voice, tap a paragraph, highlight, auto next chapter). Voice = official Azure Speech F0.
+  - Step C (27): goes on with the screen locked (next part / next chapter), lock-screen controls (title, cover, play/pause, ±15 s, chapter buttons), listening place remembered on every device + "Nghe tiếp từ chương X" button (never plays by itself). Without the KV link it remembers only on that device.
+  - **User must do (Claude guides step by step, never keys in chat):** 1) Azure Speech key (free F0) → Cloudflare secrets `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` (Production AND Preview). 2) Link the KV store: Pages project → Settings → Bindings → Add → KV namespace, name `VI_TRI`, namespace `doc-gay-vi-tri` (Production AND Preview). 3) New dev deployment (push), then try it.
+  - **Try on real phones (not testable by machine):** Android Chrome + iPhone Safari: play, lock the screen, listen across a chapter end; lock-screen buttons; a phone call in the middle, then play again; stop on phone, open on computer → "Nghe tiếp". Known limits: iPhone shows ±15 s but usually no chapter buttons; iPhone may stop if Safari is closed from the app switcher or after very long silence; Android battery saver can kill a background tab; the seek bar is an estimate.
   - Step D: Google Cloud TTS as backup, usage counting (stop at 90%), 1 USD budget alert, usage table on the Cài đặt page.
 
 ## Next steps
 0. User picks how to split Truyện / Phim; then plan + build it.
-0b. User tries Step A on the dev preview: upload a real EPUB (Vietnamese; a big one near 25 MB too), wait 1–2 min, open it, switch chapters, try "Xóa khỏi kệ" on a test book. Then Step B: user makes the Azure key + sets the 2 secrets (Claude guides), listens on a phone. Then Step C, then D.
+0b. User: Azure key + 2 secrets + KV link (above), upload a real EPUB on the dev preview, listen on Android + iPhone with the screen locked. Then Step D (Google backup + usage counting).
 1. User tries adding (3a+3b), editing (3c) and deleting (DECISIONS 15) a book on the dev preview, the sort buttons and the "Cài đặt" page (switch off, then open a book on another device after 1–2 min) (real phone: two-finger zoom was not tested by machine; a real save of an edit and a real delete were not tested; delete a test book, e.g. add one first).
 2. `/len-mang` when the user wants.
 

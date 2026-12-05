@@ -94,6 +94,12 @@
 .chapter h2 { margin: 2px 0 18px; font: 600 40px/1.1 var(--tall); color: var(--navy); overflow-wrap: anywhere; }
 .chapter-text { max-width: 680px; }
 .listen-hint { margin: -12px 0 14px; font: italic 500 13px var(--hand); color: var(--muted); }
+/* "Nghe tiếp từ chương X": viên thuốc vàng nhỏ, không tự phát */
+.resume { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin: -4px 0 16px; padding: 0 16px 0 12px; border: 0; border-radius: 99px;
+  background: var(--yellow); color: var(--ink); cursor: pointer; font: 500 14px var(--sans); box-shadow: 0 2px 0 rgba(29, 53, 134, .15); }
+.resume:hover { filter: brightness(1.04); }
+.resume[hidden] { display: none; }
+.resume svg { width: 16px; height: 16px; fill: var(--navy); }
 /* Mỗi đoạn bấm được để nghe từ đó; đoạn đang nghe tô vàng, đoạn đã nghe chữ nhạt */
 .para { margin: 0 -12px .5em; padding: 4px 12px; border-radius: 10px; font: 400 17px/1.75 var(--sans); overflow-wrap: anywhere; cursor: pointer; transition: background .3s, color .3s; }
 .para:hover { background: var(--paper-hover); }

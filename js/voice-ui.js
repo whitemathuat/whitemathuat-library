@@ -2,13 +2,17 @@
 // phát/dừng, lùi/tới 15 giây, tốc độ, giọng, chương trước/sau, mục lục, bấm vào đoạn để nghe từ đó,
 // tô sáng đoạn đang đọc và giữ nó trong tầm nhìn.
 // Giọng (theo ngôn ngữ sách) và tốc độ được nhớ trong trình duyệt này (localStorage).
+// Màn hình khóa (bước C): js/voice-media.js. Nhớ chỗ nghe: trang đọc nhận hooks.onPosition(force)
+// mỗi khi đoạn đổi lúc đang nghe (force = false), khi dừng hoặc đổi chương (force = true).
 import { createPlayer } from "./voice-player.js";
+import { setupMediaSession } from "./voice-media.js";
 import { voicesFor, SPEEDS, nextSpeed, speedLabel, minutesLeft } from "./voice-helpers.js";
 
 const $ = (id) => document.getElementById(id);
 
-// info = sách (slug, lang...), host = trang đọc (xem js/voice-player.js).
-export function setupVoice(info, host) {
+// info = sách (slug, lang...), host = trang đọc (xem js/voice-player.js),
+// hooks = { onPosition(force), onPlaying(playing) } (không bắt buộc).
+export function setupVoice(info, host, hooks = {}) {
   const voices = voicesFor(info.lang);
   const voiceKey = `dang-doc:voice:${voices[0].lang}`;
   const savedVoice = localStorage.getItem(voiceKey);
@@ -17,6 +21,9 @@ export function setupVoice(info, host) {
   const rate = SPEEDS.includes(savedRate) ? savedRate : 1;
   let paras = []; // các đoạn của chương đang hiện (để tính tiến độ)
   let current = 0;
+  let shownChapter = null; // chương đang hiện (null = chưa hiện chương nào)
+  let wasPlaying = false;
+  let media = null; // màn hình khóa (tạo sau trình phát)
 
   // Chọn giọng
   const select = $("pl-voice");
@@ -63,8 +70,18 @@ export function setupVoice(info, host) {
     voice,
     rate,
     events: {
-      onPara: highlight,
+      onPara(i) {
+        highlight(i);
+        media?.position(current, player.state().rate);
+        if (player.state().playing) hooks.onPosition?.(false);
+      },
       onState({ playing, loading }) {
+        media?.state(playing);
+        if (playing !== wasPlaying) {
+          wasPlaying = playing;
+          hooks.onPlaying?.(playing);
+          if (!playing) hooks.onPosition?.(true); // vừa dừng: nhớ chỗ ngay
+        }
         $("player").classList.toggle("playing", playing);
         if (playing && !loading) $("chapter").classList.add("listening"); // từ lúc thật sự có tiếng: hiện đoạn đang nghe
         $("player").classList.toggle("loading", loading && playing);
@@ -75,6 +92,8 @@ export function setupVoice(info, host) {
       },
     },
   });
+
+  media = setupMediaSession({ info, host, player, paras: () => paras });
 
   // Nút
   $("pl-play").addEventListener("click", () => player.toggle());
@@ -88,6 +107,7 @@ export function setupVoice(info, host) {
     localStorage.setItem("dang-doc:speed", String(r));
     $("pl-speed").textContent = speedLabel(r);
     showProgress();
+    media.position(current, r);
   });
   select.addEventListener("change", () => {
     localStorage.setItem(voiceKey, select.value);
@@ -116,6 +136,10 @@ export function setupVoice(info, host) {
       $("pl-next").disabled = i >= host.chapterCount() - 1;
       player.chapterShown(i);
       highlight(player.state().chapter === i ? player.state().para : 0);
+      media.chapter(i);
+      media.position(current, player.state().rate);
+      if (shownChapter !== null && shownChapter !== i) hooks.onPosition?.(true); // đổi chương: nhớ ngay
+      shownChapter = i;
     },
   };
 }
