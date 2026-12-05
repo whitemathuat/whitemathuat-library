@@ -37,7 +37,13 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 
 - EPUB storage → Cloudflare R2 + "Dung lượng" on the Cài đặt page (DECISIONS 28, on `dev`, checked by machine with a fake R2 only). **Until the user turns on R2 and binds it, "Tải EPUB" on the dev preview says "Chưa gắn kho R2".** User must do (Claude guides): add a card + enable R2 in Cloudflare, create bucket `doc-gay-epub`, bind it to the Pages project as `SACH_EPUB` (Production AND Preview), then a new dev deployment. Old test book `me-muoi` deleted (user asked, 2026-12-05); the shelf is empty.
 
+- EPUB highlight → library (DECISIONS 29): design OK'd 2026-12-05 (mockups `docs/design-epub-highlight/`), nothing built yet. 3 steps, one chat each:
+  - Step 1: truyện without a Kindle file (title/author in `review.md`; card "chưa có highlight"; page without Annotation tab; add/edit page, save-book and `npm run check` accept it).
+  - Step 2: highlight + notes on the EPUB reader, saved in KV (all devices).
+  - Step 3: "Thêm vào thư viện / Cập nhật thư viện" + "Drop" from the reader (prefilled add page), delete-from-shelf confirms.
+
 ## Next steps
+00. **Next chat: DECISIONS 29 Step 1** (truyện without Kindle). Read DECISIONS 29 + mockup 2 (part 3) and 3 (parts 1–2) first.
 0. Truyện + phim: all 3 steps done and merged into `dev`. On the dev preview the user tries: "+ Thêm sách" → choose Phim, add a real film (poster, dates, review); open it from the library (filter Phim); "Sửa" it; set a truyện to Drop with a reason, then back to Đã xong; delete a test film.
 0b. User: Azure key + 2 secrets + KV link (above), upload a real EPUB on the dev preview, listen on Android + iPhone with the screen locked. Then Step D (Google backup + usage counting).
 1. User tries adding (3a+3b), editing (3c) and deleting (DECISIONS 15) a book on the dev preview, the sort buttons and the "Cài đặt" page (switch off, then open a book on another device after 1–2 min) (real phone: two-finger zoom was not tested by machine; a real save of an edit and a real delete were not tested; delete a test book, e.g. add one first).

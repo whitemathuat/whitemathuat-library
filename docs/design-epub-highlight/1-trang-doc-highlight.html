@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản mẫu 1: highlight trên trang đọc EPUB</title>
+<link rel="stylesheet" href="../../css/theme.css">
+<link rel="stylesheet" href="../../css/dang-doc.css">
+<style>
+  /* ===== Khung bản mẫu (không phải giao diện thật) ===== */
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 30px 24px 60px; }
+  .intro h1 { font: 500 84px/.9 var(--tall); color: var(--title); }
+  .intro .script { margin-top: 6px; font: italic 500 20px/1.5 var(--hand); color: var(--script); }
+  .part { margin-top: 50px; padding-top: 30px; border-top: 1px dashed rgba(255,255,255,.5); }
+  .label { display: flex; gap: 14px; align-items: baseline; }
+  .label b { font: 600 64px/1 var(--tall); color: var(--title); }
+  .label span { font: 500 26px var(--tall); color: var(--title); }
+  .why { max-width: 800px; margin: 6px 0 22px; font: italic 500 17px/1.55 var(--hand); color: var(--script); }
+  .sub { margin: 22px 0 10px; font: 500 11px var(--mono); letter-spacing: 2px; text-transform: uppercase; }
+  .row { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .rec { padding: 22px 26px; border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow); font-size: 15px; }
+  .rec b.big { display: block; margin-bottom: 6px; font: 600 30px var(--tall); color: var(--navy); }
+  .rec li { margin: 4px 0 4px 20px; }
+  .demo .player { position: relative; bottom: auto; }
+  .demo .reader-side { position: static; max-height: none; overflow: visible; }
+
+  /* ===== PHẦN MỚI (sẽ chuyển vào css/dang-doc.css) ===== */
+
+  /* Câu đã tô: cùng màu bút dạ quang với trang truyện trong thư viện */
+  .mk { padding: 2px 0; border-radius: 3px; cursor: pointer;
+    background: linear-gradient(transparent 10%, var(--highlight) 10%, #e4dcf0 92%, transparent 92%);
+    -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .mk:hover { background: linear-gradient(transparent 10%, #ddd3ec 10%, #ddd3ec 92%, transparent 92%); }
+  /* Câu có ghi chú: chấm hồng nhỏ ở cuối */
+  .mk.noted::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 2px 0 4px; border-radius: 50%; background: var(--pink); vertical-align: .45em; }
+  /* Chữ đang bôi đen (giả lập màu bôi đen của trình duyệt) */
+  .sel { background: #bccaf0; }
+
+  /* Thanh nhỏ hiện ngay dưới chữ vừa bôi đen: "Tô" và "Ghi chú" */
+  .anchor { position: relative; }
+  .hl-bar { position: absolute; z-index: 3; display: flex; gap: 2px; padding: 4px; border-radius: 99px; background: var(--navy); color: var(--text); box-shadow: var(--shadow); }
+  .hl-bar::before { content: ""; position: absolute; top: -6px; left: 28px; border: 6px solid transparent; border-top: 0; border-bottom-color: var(--navy); }
+  .hl-bar button { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: inherit; cursor: pointer; font: 500 13px var(--sans); }
+  .hl-bar button:hover { background: rgba(251,246,234,.12); }
+  .hl-bar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Thẻ viết ghi chú / xem câu đã tô */
+  .hl-card { width: 380px; max-width: 100%; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 16px 40px rgba(29,53,134,.25); }
+  .hl-card .where { font: 400 10px var(--mono); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .hl-card .q { margin: 8px 0 12px; font: 400 15px/1.6 var(--sans); }
+  .hl-card .q span { padding: 2px 0; background: linear-gradient(transparent 10%, var(--highlight) 10%, #e4dcf0 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .hl-card textarea { width: 100%; min-height: 86px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff0; color: var(--ink); resize: vertical; font: italic 500 15px/1.5 var(--hand); }
+  .hl-card textarea:focus { outline: 2px solid var(--navy); outline-offset: 1px; }
+  .hl-card .mine { margin-bottom: 12px; font: italic 500 16px/1.5 var(--hand); color: var(--note-ink); }
+  .card-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .card-buttons button { min-height: 38px; padding: 0 16px; border: 1px solid var(--line); border-radius: 99px; background: var(--paper); color: var(--ink); cursor: pointer; font: 500 13px var(--sans); }
+  .card-buttons .primary { border-color: var(--navy); background: var(--navy); color: var(--paper); }
+  .card-buttons .quiet-danger { border-color: transparent; color: var(--error); }
+  .card-buttons svg { width: 12px; height: 12px; margin-right: 4px; fill: currentColor; vertical-align: -1px; }
+
+  /* Cột trái: thẻ "Sổ ghi chú" (đếm + đưa vào thư viện + drop) */
+  .nb { padding: 14px 16px 16px; }
+  .nb h3 { font: 600 24px/1 var(--tall); color: var(--navy); }
+  .nb .count { margin: 4px 0 10px; font: 400 12px var(--mono); color: var(--muted); }
+  .nb .count b { color: var(--ink); font-weight: 500; }
+  .nb .state { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; font: 500 13px/1.4 var(--sans); }
+  .nb .state::before { content: ""; flex: 0 0 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .nb .state.new::before { background: var(--pink); }
+  .nb .state.ok::before { background: var(--ok); }
+  .nb-main { display: block; width: 100%; min-height: 44px; border: 0; border-radius: 99px; background: var(--navy); color: var(--text); cursor: pointer; font: 500 14px var(--sans); }
+  .nb-main.done { background: none; border: 1px solid var(--line); color: var(--muted); cursor: default; }
+  .nb-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; }
+  .nb-links a, .nb-links button { padding: 4px 0; border: 0; background: none; color: var(--ink); opacity: .75; cursor: pointer; font: 400 12px var(--mono); text-decoration: underline; text-underline-offset: 4px; }
+
+  /* Danh sách highlight (gập/mở như mục lục) */
+  .hl-list .grp { padding: 8px 10px 2px; font: 500 10px var(--mono); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .hl-list button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); text-align: left; cursor: pointer; font: 400 13px/1.45 var(--sans); }
+  .hl-list button:hover { background: var(--paper-hover); }
+  .hl-list .snip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hl-list .nt { display: block; margin-top: 2px; font: italic 500 12px var(--hand); color: var(--note-ink); }
+  .hl-list .nt::before { content: "● "; color: var(--pink); font-size: 9px; }
+
+  /* ===== Khung điện thoại (bản mẫu) ===== */
+  .phone { position: relative; width: 375px; height: 740px; overflow: hidden; border: 10px solid #1b2350; border-radius: 42px; background: #a6a6d0 var(--bg); box-shadow: 0 20px 40px rgba(0,0,0,.25); }
+  .phone .in { padding: 16px 12px; }
+  .phone .chapter { padding: 20px 16px; border-radius: 16px; }
+  .phone .chapter h2 { font-size: 30px; }
+  .phone .para { font-size: 16px; }
+  .phone .player { position: absolute; left: 0; right: 0; bottom: 0; grid-template-columns: 1fr; grid-template-areas: "progress" "controls"; padding: 14px 18px 18px; border-radius: 24px 24px 0 0; }
+  .phone .pl-controls { justify-content: space-between; }
+  .phone .pl-play { width: 58px; height: 58px; }
+  /* Ô ghi chú trên điện thoại: tấm giấy trượt từ dưới lên, che thanh nghe */
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; padding: 10px 18px 22px; border-radius: 24px 24px 0 0; background: var(--paper); color: var(--ink); box-shadow: 0 -12px 34px rgba(29,53,134,.3); }
+  .sheet::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: var(--line); }
+  .sheet .hl-card { width: auto; padding: 0; border: 0; box-shadow: none; }
+  .dim { position: absolute; inset: 0; z-index: 5; background: rgba(29,42,92,.35); }
+  .phone-cap { margin-top: 10px; max-width: 375px; font: italic 500 15px/1.5 var(--hand); color: var(--script); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="intro">
+    <h1>highlight khi đọc EPUB.</h1>
+    <p class="script">bản mẫu 1/3: trang đọc. Chỉ là hình vẽ để duyệt, chưa bấm được.</p>
+  </header>
+
+  <!-- ===================== 1 ===================== -->
+  <section class="part demo">
+    <div class="label"><b>1</b><span>Trang đọc trên máy tính</span></div>
+    <p class="why">Câu đã tô có nền tím nhạt, cùng màu bút với trang truyện trong thư viện. Câu có ghi chú thì thêm một chấm hồng nhỏ ở cuối. Bôi đen chữ thì ngay bên dưới hiện thanh nhỏ <b>Tô · Ghi chú</b>. Cột trái có thêm thẻ <b>Sổ ghi chú</b> (để đưa vào thư viện hoặc drop) và danh sách <b>Highlight</b>; bấm một dòng trong danh sách là nhảy tới đúng câu đó.</p>
+
+    <div class="reader-layout">
+      <aside class="reader-side">
+        <a class="back" href="#">← Kệ đang đọc</a>
+        <div class="book-head">
+          <span class="book-cover"><img src="../../novels/chim-hong-hac/cover.jpg" alt=""></span>
+          <div><h1>Mê Muội</h1><p class="book-meta">Thiếu Niên Cung</p></div>
+        </div>
+        <details class="paper toc"><summary>Mục lục · 48 chương</summary></details>
+
+        <!-- MỚI: Sổ ghi chú -->
+        <div class="paper nb">
+          <h3>Sổ ghi chú</h3>
+          <p class="count"><b>12</b> highlight · <b>5</b> ghi chú</p>
+          <p class="state">Chưa có trong thư viện</p>
+          <button class="nb-main" type="button">Thêm vào thư viện</button>
+          <div class="nb-links"><button type="button">Drop truyện này</button></div>
+        </div>
+
+        <!-- MỚI: danh sách highlight -->
+        <details class="paper toc hl-list" open>
+          <summary>Highlight · 12</summary>
+          <p class="grp">Chương 4 · Mưa đầu mùa</p>
+          <button type="button"><span class="snip">Có những người chỉ cần đứng yên ở đó thôi, cũng đủ làm cả căn phòng lặng đi.</span><span class="nt">ổng biết mình đẹp mà</span></button>
+          <button type="button"><span class="snip">“Em về đi, trời sắp mưa rồi.”</span></button>
+          <p class="grp">Chương 5 · Chiếc ô màu xám</p>
+          <button type="button"><span class="snip">Anh cầm ô nghiêng hẳn về phía cậu, vai áo bên kia ướt sũng mà không hề hay biết.</span><span class="nt">trời ơi cái vai áo</span></button>
+          <button type="button"><span class="snip">Cậu không biết từ lúc nào mình lại bắt đầu đếm bước chân của người khác.</span></button>
+        </details>
+
+        <div class="side-actions"><button class="side-link" type="button">Đổi ngôn ngữ</button><button class="side-link" type="button">Xóa khỏi kệ</button></div>
+      </aside>
+
+      <div class="reader-main">
+        <article class="paper chapter">
+          <p class="chapter-num">Chương 5 / 48</p>
+          <h2>Chiếc ô màu xám</h2>
+          <p class="listen-hint">Chạm vào đoạn để nghe · bôi đen chữ để tô hoặc ghi chú</p>
+          <div class="chapter-text">
+            <p class="para">Mưa đến sớm hơn dự báo. Cả con phố chìm trong một màu xám bạc, đèn đường còn chưa kịp bật.</p>
+            <p class="para"><span class="mk noted">Anh cầm ô nghiêng hẳn về phía cậu, vai áo bên kia ướt sũng mà không hề hay biết.</span> Cậu nhìn mãi bên vai ấy, định nói gì đó rồi lại thôi.</p>
+            <p class="para">Hai người đi qua ba ngã tư mà không ai nói câu nào. Tiếng mưa rơi trên mặt ô nghe như ai đang gõ nhịp.</p>
+            <div class="anchor">
+              <p class="para"><span class="sel">Cậu không biết từ lúc nào mình lại bắt đầu đếm bước chân của người khác.</span> Một, hai, ba… rồi lại lẩm nhẩm đếm lại từ đầu.</p>
+              <div class="hl-bar" style="top: 66px; left: 0;">
+                <button type="button"><svg viewBox="0 0 24 24"><path d="M15 4l5 5-9 9H6v-5z"/><path d="M4 20h16"/></svg>Tô</button>
+                <button type="button"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Ghi chú</button>
+              </div>
+            </div>
+            <p class="para" style="margin-top: 52px">“Đến rồi.” Anh dừng lại trước cổng, đưa cán ô sang tay cậu. <span class="mk">“Cầm lấy, mai trả cũng được.”</span></p>
+            <p class="para">Cậu đứng dưới mái hiên, nhìn bóng lưng ấy lẫn dần vào màn mưa.</p>
+          </div>
+        </article>
+
+        <section class="player">
+          <div class="pl-progress"><div class="pl-bar"><span style="width: 38%"></span></div><div class="pl-meta"><span>Đoạn 4 / 11</span><span>còn ~3 phút</span></div></div>
+          <div class="pl-controls">
+            <button class="pl-icon" type="button"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5l-9 7 9 7z"/></svg></button>
+            <button class="pl-icon pl-skip" type="button"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/></svg><span>15</span></button>
+            <button class="pl-play" type="button"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></button>
+            <button class="pl-icon pl-skip" type="button"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4"/></svg><span>15</span></button>
+            <button class="pl-icon" type="button"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5l9 7-9 7z"/></svg></button>
+          </div>
+          <div class="pl-options"><button class="pl-pill pl-speed" type="button">1.0×</button><button class="pl-pill pl-chapters" type="button">Chương</button></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 2 ===================== -->
+  <section class="part">
+    <div class="label"><b>2</b><span>Viết ghi chú · bấm vào câu đã tô</span></div>
+    <p class="why">Bấm “Ghi chú” thì hiện một tấm giấy nhỏ ngay dưới câu: câu được trích lại ở trên, ô viết ở dưới. Bấm vào một câu đã tô thì <b>không phát tiếng</b> mà mở tấm giấy để xem ghi chú, với 3 nút: nghe từ câu này, sửa ghi chú, bỏ tô. Mọi thứ được lưu ngay lên mạng, nên mở máy khác cũng thấy.</p>
+    <div class="row">
+      <div>
+        <p class="sub">a. Viết ghi chú mới</p>
+        <div class="hl-card">
+          <p class="where">Ghi chú · Chương 5</p>
+          <p class="q"><span>Cậu không biết từ lúc nào mình lại bắt đầu đếm bước chân của người khác.</span></p>
+          <textarea placeholder="Viết gì đó…">sa vào rồi con ơi</textarea>
+          <div class="card-buttons"><button class="primary" type="button">Lưu</button><button type="button">Thôi</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="sub">b. Bấm vào câu đã tô</p>
+        <div class="hl-card">
+          <p class="where">Chương 5 · đoạn 2</p>
+          <p class="q"><span>Anh cầm ô nghiêng hẳn về phía cậu, vai áo bên kia ướt sũng mà không hề hay biết.</span></p>
+          <p class="mine">trời ơi cái vai áo</p>
+          <div class="card-buttons">
+            <button type="button"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>Nghe từ đây</button>
+            <button type="button">Sửa ghi chú</button>
+            <button class="quiet-danger" type="button">Bỏ tô</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 3 ===================== -->
+  <section class="part">
+    <div class="label"><b>3</b><span>Thẻ “Sổ ghi chú” qua từng lúc</span></div>
+    <p class="why">Mỗi lần tô là lưu ngay, nhưng <b>chưa</b> chép sang thư viện (chép mỗi lần thì trang web phải dựng lại liên tục). Thẻ này cho biết đang ở bước nào. Nút chính đổi chữ theo tình hình.</p>
+    <div class="row">
+      <div style="width: 290px">
+        <p class="sub">a. Chưa vào thư viện</p>
+        <div class="paper nb">
+          <h3>Sổ ghi chú</h3>
+          <p class="count"><b>12</b> highlight · <b>5</b> ghi chú</p>
+          <p class="state">Chưa có trong thư viện</p>
+          <button class="nb-main" type="button">Thêm vào thư viện</button>
+          <div class="nb-links"><button type="button">Drop truyện này</button></div>
+        </div>
+      </div>
+      <div style="width: 290px">
+        <p class="sub">b. Đã vào, có highlight mới</p>
+        <div class="paper nb">
+          <h3>Sổ ghi chú</h3>
+          <p class="count"><b>15</b> highlight · <b>6</b> ghi chú</p>
+          <p class="state new">3 highlight mới chưa vào thư viện</p>
+          <button class="nb-main" type="button">Cập nhật thư viện</button>
+          <div class="nb-links"><a href="#">Xem trang truyện →</a><button type="button">Drop</button></div>
+        </div>
+      </div>
+      <div style="width: 290px">
+        <p class="sub">c. Đã khớp với thư viện</p>
+        <div class="paper nb">
+          <h3>Sổ ghi chú</h3>
+          <p class="count"><b>15</b> highlight · <b>6</b> ghi chú</p>
+          <p class="state ok">Đã khớp với thư viện · 05/12</p>
+          <button class="nb-main done" type="button">Không có gì mới</button>
+          <div class="nb-links"><a href="#">Xem trang truyện →</a><button type="button">Drop</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 4 ===================== -->
+  <section class="part">
+    <div class="label"><b>4</b><span>Trên điện thoại</span></div>
+    <p class="why">Điện thoại tự hiện menu riêng (Sao chép, Tra cứu…) <b>phía trên</b> chữ bôi đen, nên thanh Tô · Ghi chú nằm <b>phía dưới</b> để không bị che. Ô viết ghi chú là một tấm giấy trượt từ dưới lên, che tạm thanh nghe; lưu xong thì thanh nghe hiện lại.</p>
+    <div class="row">
+      <div>
+        <div class="phone">
+          <div class="in">
+            <article class="paper chapter">
+              <p class="chapter-num">Chương 5 / 48</p>
+              <h2>Chiếc ô màu xám</h2>
+              <div class="chapter-text">
+                <p class="para"><span class="mk noted">Anh cầm ô nghiêng hẳn về phía cậu, vai áo bên kia ướt sũng mà không hề hay biết.</span> Cậu nhìn mãi bên vai ấy.</p>
+                <div class="anchor">
+                  <p class="para"><span class="sel">Cậu không biết từ lúc nào mình lại bắt đầu đếm bước chân của người khác.</span> Một, hai, ba…</p>
+                  <div class="hl-bar" style="top: 88px; left: 0;">
+                    <button type="button"><svg viewBox="0 0 24 24"><path d="M15 4l5 5-9 9H6v-5z"/><path d="M4 20h16"/></svg>Tô</button>
+                    <button type="button"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Ghi chú</button>
+                  </div>
+                </div>
+                <p class="para" style="margin-top: 50px">“Đến rồi.” Anh dừng lại trước cổng.</p>
+              </div>
+            </article>
+          </div>
+          <section class="player">
+            <div class="pl-progress"><div class="pl-bar"><span style="width: 38%"></span></div><div class="pl-meta"><span>Đoạn 4 / 11</span><span>còn ~3 phút</span></div></div>
+            <div class="pl-controls">
+              <button class="pl-icon" type="button"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5l-9 7 9 7z"/></svg></button>
+              <button class="pl-icon pl-skip" type="button"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/></svg><span>15</span></button>
+              <button class="pl-play" type="button"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></button>
+              <button class="pl-icon pl-skip" type="button"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4"/></svg><span>15</span></button>
+              <button class="pl-icon" type="button"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5l9 7-9 7z"/></svg></button>
+            </div>
+          </section>
+        </div>
+        <p class="phone-cap">a. Nhấn giữ rồi kéo để bôi đen → thanh Tô · Ghi chú hiện bên dưới.</p>
+      </div>
+      <div>
+        <div class="phone">
+          <div class="in">
+            <article class="paper chapter">
+              <p class="chapter-num">Chương 5 / 48</p>
+              <h2>Chiếc ô màu xám</h2>
+              <div class="chapter-text">
+                <p class="para"><span class="mk noted">Anh cầm ô nghiêng hẳn về phía cậu, vai áo bên kia ướt sũng mà không hề hay biết.</span> Cậu nhìn mãi bên vai ấy.</p>
+                <p class="para"><span class="mk">Cậu không biết từ lúc nào mình lại bắt đầu đếm bước chân của người khác.</span> Một, hai, ba…</p>
+              </div>
+            </article>
+          </div>
+          <div class="dim"></div>
+          <div class="sheet">
+            <div class="hl-card">
+              <p class="where">Ghi chú · Chương 5</p>
+              <p class="q"><span>Cậu không biết từ lúc nào mình lại bắt đầu đếm bước chân của người khác.</span></p>
+              <textarea>sa vào rồi con ơi</textarea>
+              <div class="card-buttons"><button class="primary" type="button">Lưu</button><button type="button">Thôi</button></div>
+            </div>
+          </div>
+        </div>
+        <p class="phone-cap">b. Bấm “Ghi chú”: tấm giấy trượt lên từ dưới, bàn phím mở ra để gõ.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 5 ===================== -->
+  <section class="part">
+    <div class="label"><b>5</b><span>Quy tắc chạm (để không giẫm chân nhau)</span></div>
+    <div class="rec">
+      <b class="big">Chạm nhẹ để nghe, nhấn giữ để tô</b>
+      <ul>
+        <li><b>Chạm nhẹ</b> vào một đoạn: nghe từ đoạn đó (như bây giờ).</li>
+        <li><b>Nhấn giữ / kéo chuột</b> để bôi đen: hiện thanh Tô · Ghi chú. Không phát tiếng.</li>
+        <li><b>Chạm vào câu đã tô</b>: mở tấm giấy xem ghi chú (có nút “Nghe từ đây”).</li>
+        <li>Đang nghe vẫn tô được bình thường; tiếng không bị dừng.</li>
+        <li>Tô một câu dài qua 2 đoạn: được. Tô qua 2 chương: không (tô từng chương một).</li>
+        <li>Vị trí của câu được nhớ theo “chương + đoạn”, nên đổi giọng đọc hay đổi ngôn ngữ không làm lệch câu đã tô.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+</body>
+</html>

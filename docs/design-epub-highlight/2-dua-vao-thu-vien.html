@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản mẫu 2: đưa truyện EPUB vào thư viện, drop, xóa khỏi kệ</title>
+<link rel="stylesheet" href="../../css/theme.css">
+<link rel="stylesheet" href="../../css/add.css">
+<style>
+  /* ===== Khung bản mẫu (không phải giao diện thật) ===== */
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 30px 24px 60px; }
+  .intro h1 { font: 500 84px/.9 var(--tall); color: var(--title); }
+  .intro .script { margin-top: 6px; font: italic 500 20px/1.5 var(--hand); color: var(--script); }
+  .part { margin-top: 50px; padding-top: 30px; border-top: 1px dashed rgba(255,255,255,.5); }
+  .label { display: flex; gap: 14px; align-items: baseline; }
+  .label b { font: 600 64px/1 var(--tall); color: var(--title); }
+  .label span { font: 500 26px var(--tall); color: var(--title); }
+  .why { max-width: 800px; margin: 6px 0 22px; font: italic 500 17px/1.55 var(--hand); color: var(--script); }
+  .sub { margin: 22px 0 10px; font: 500 11px var(--mono); letter-spacing: 2px; text-transform: uppercase; }
+  .row { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .folded { padding: 14px 20px; font: italic 500 15px var(--hand); color: var(--muted); }
+  .page-head .script { margin-bottom: 18px; }
+
+  /* ===== PHẦN MỚI (sẽ chuyển vào css/add.css) ===== */
+  /* Bước "Từ kệ Đang đọc": bìa nhỏ + tên + số highlight sẽ chép */
+  .from-shelf { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 12px; background: var(--paper-hover); }
+  .from-shelf img { flex: 0 0 52px; width: 52px; aspect-ratio: 2/3; object-fit: cover; border-radius: 6px; }
+  .from-shelf b { display: block; font: 600 22px/1.1 var(--tall); color: var(--navy); }
+  .from-shelf i { font: italic 500 14px var(--hand); color: var(--muted); }
+  .from-shelf .n { display: block; margin-top: 4px; font: 400 12px var(--mono); }
+  .from-shelf .n strong { font-weight: 500; }
+  .tiny-link { display: inline-block; margin-top: 10px; font: 400 12px var(--mono); color: var(--navy); text-decoration: underline; text-underline-offset: 4px; }
+  .crop-frame img { position: static; width: 100%; height: 100%; object-fit: cover; }
+  .step h2 .manual::before { content: none; } /* số bước gõ tay trong bản mẫu */
+  .or { margin: 12px 0 6px; font: 500 11px var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+
+  /* Hộp hỏi lại khi "Xóa khỏi kệ" trên trang đọc (giống hộp xác nhận đang có) */
+  .rconfirm { width: 300px; padding: 14px 16px; font: 500 14px/1.5 var(--sans); }
+  .rconfirm .small { margin-top: 6px; font: italic 500 13px/1.45 var(--hand); color: var(--muted); }
+  .rbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .rbtns button { min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--paper); color: var(--ink); cursor: pointer; font: 500 13px var(--sans); }
+  .rbtns .primary { border-color: var(--navy); background: var(--navy); color: var(--paper); }
+  .rbtns .danger { border-color: var(--error); background: var(--error); color: var(--paper); }
+  .rbtns .danger-line { border-color: var(--error); color: var(--error); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="intro">
+    <h1>vào thư viện.</h1>
+    <p class="script">bản mẫu 2/3: thêm truyện từ kệ Đang đọc, drop, xóa khỏi kệ.</p>
+  </header>
+
+  <!-- ===================== 1 ===================== -->
+  <section class="part">
+    <div class="label"><b>1</b><span>Bấm “Thêm vào thư viện” trên trang đọc</span></div>
+    <p class="why">Mở đúng trang Thêm sách bạn đang dùng, nhưng đã <b>điền sẵn</b>: tên, tác giả, ảnh bìa (vẫn kéo/phóng lại được), ngày bắt đầu = ngày tải EPUB lên, ngày xong = hôm nay. Bước “File Kindle” được thay bằng ô “Từ kệ Đang đọc” cho biết bao nhiêu highlight sẽ được chép. Loại khóa ở Truyện. Bạn chỉ cần chấm điểm, viết review rồi lưu.</p>
+
+    <div class="add" style="padding: 0; max-width: none">
+      <header class="page-head">
+        <a class="back" href="#">← Trang đọc</a>
+        <h1>thêm sách.</h1>
+        <p class="script">đưa “Mê Muội” từ kệ đang đọc lên thư viện.</p>
+      </header>
+      <div class="layout">
+        <div class="steps">
+          <div class="type-pick">
+            <label><input type="radio" checked disabled><span>Truyện</span></label>
+            <label><input type="radio" disabled><span>Phim</span></label>
+          </div>
+
+          <section class="paper step">
+            <h2><span></span> Từ kệ Đang đọc</h2>
+            <p class="hint">Highlight và ghi chú lấy từ trang đọc, không cần file Kindle.</p>
+            <div class="from-shelf">
+              <img src="../../novels/chim-hong-hac/cover.jpg" alt="">
+              <div><b>Mê Muội</b><i>Thiếu Niên Cung</i><span class="n"><strong>12</strong> highlight · <strong>5</strong> ghi chú · <strong>3</strong> chương sẽ được chép vào</span></div>
+            </div>
+          </section>
+
+          <section class="paper step">
+            <h2><span></span> Tên &amp; tác giả</h2>
+            <p class="hint">Lấy từ file EPUB. Sửa nếu cần.</p>
+            <div class="fields two">
+              <label class="field"><span>Tên truyện</span><input class="input" value="Mê Muội"></label>
+              <label class="field"><span>Tác giả</span><input class="input" value="Thiếu Niên Cung"></label>
+            </div>
+          </section>
+
+          <section class="paper step">
+            <h2><span></span> Ảnh bìa</h2>
+            <p class="hint">Lấy sẵn bìa của EPUB. Kéo để căn lại, hoặc chọn ảnh khác.</p>
+            <label class="pick"><span>Đang dùng bìa của EPUB (bấm để chọn ảnh khác)</span></label>
+            <div class="crop">
+              <div class="crop-frame"><img src="../../novels/chim-hong-hac/cover.jpg" alt=""></div>
+              <div class="crop-side"><label class="zoom"><span>−</span><input type="range" value="1"><span>+</span></label></div>
+            </div>
+          </section>
+
+          <section class="paper step">
+            <h2><span></span> Trạng thái &amp; ngày</h2>
+            <p class="hint">Ngày bắt đầu = ngày tải EPUB lên kệ; ngày xong = hôm nay. Sửa được.</p>
+            <div class="status-pick">
+              <label><input type="radio" name="s1"><span>Đang đọc</span></label>
+              <label><input type="radio" name="s1" checked><span>Đã xong</span></label>
+              <label><input type="radio" name="s1"><span>Drop</span></label>
+            </div>
+            <div class="fields two">
+              <label class="field"><span>Bắt đầu đọc</span><input class="input date" value="01/12/2026"></label>
+              <label class="field"><span>Đọc xong</span><input class="input date" value="05/12/2026"></label>
+            </div>
+          </section>
+
+          <p class="paper folded">… Nguồn đọc &amp; điểm · Review · Tên thư mục: giữ y như bây giờ.</p>
+        </div>
+
+        <aside class="preview">
+          <div class="paper card">
+            <div class="card-cover"><img src="../../novels/chim-hong-hac/cover.jpg" alt=""></div>
+            <span class="rating none">chưa chấm</span>
+            <h3>Mê Muội</h3>
+            <p class="author">Thiếu Niên Cung</p>
+            <p class="card-stats"><span><b>12</b> highlight</span><span><b>5</b> ghi chú</span><span><b>3</b> chương</span></p>
+          </div>
+        </aside>
+        <div class="actions"><button class="save" type="button">Lưu sách</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 2 ===================== -->
+  <section class="part">
+    <div class="label"><b>2</b><span>Bấm “Drop truyện này” trên trang đọc</span></div>
+    <p class="why">Cũng là trang Thêm sách ở trên (hoặc trang Sửa, nếu truyện đã có trong thư viện), nhưng đã chọn sẵn <b>Drop</b>: “Dừng ở” điền chương đang đọc, ngày drop = hôm nay. Bạn chỉ cần viết lý do. Highlight đã tô (nếu có) vẫn được chép vào thư viện.</p>
+    <section class="paper step" style="max-width: 640px">
+      <h2><span class="manual">4</span> Trạng thái &amp; ngày</h2>
+      <div class="status-pick" style="margin-top: 12px">
+        <label><input type="radio" name="s2"><span>Đang đọc</span></label>
+        <label><input type="radio" name="s2"><span>Đã xong</span></label>
+        <label><input type="radio" name="s2" checked><span>Drop</span></label>
+      </div>
+      <div class="fields two">
+        <label class="field"><span>Bắt đầu đọc</span><input class="input date" value="01/12/2026"></label>
+        <label class="field"><span>Đọc xong</span><input class="input date" placeholder="dd/mm/yyyy"></label>
+      </div>
+      <div class="drop-fields">
+        <div class="fields two">
+          <label class="field"><span>Dừng ở</span><input class="input" value="chương 12 · Đêm không trăng"></label>
+          <label class="field"><span>Ngày drop</span><input class="input date" value="05/12/2026"></label>
+        </div>
+        <label class="field"><span>Vì sao drop</span><textarea class="input reason" placeholder="vd: mạch truyện chậm quá, để dành lúc khác…"></textarea></label>
+      </div>
+    </section>
+  </section>
+
+  <!-- ===================== 3 ===================== -->
+  <section class="part">
+    <div class="label"><b>3</b><span>Bước đầu tiên của trang Thêm/Sửa, theo từng trường hợp</span></div>
+    <p class="why">Mỗi truyện chỉ có <b>một nguồn</b> ghi chú: Kindle hoặc EPUB, không trộn. Truyện không có ghi chú (ví dụ drop, đọc ở chỗ khác) giờ cũng thêm được: tự gõ tên + tác giả, file Kindle để trống.</p>
+    <div class="row">
+      <div style="flex: 1 1 300px">
+        <p class="sub">a. Thêm tay, không có Kindle</p>
+        <section class="paper step">
+          <h2><span class="manual">1</span> Truyện</h2>
+          <p class="hint">Có file Kindle thì chọn, tên và tác giả tự điền. Không có (ví dụ truyện drop) thì gõ tay.</p>
+          <label class="pick"><span>Chọn file Kindle .html (không bắt buộc)</span></label>
+          <p class="or">hoặc gõ tay</p>
+          <div class="fields two" style="grid-template-columns: 1fr">
+            <label class="field"><span>Tên truyện</span><input class="input" placeholder="vd: Gió Nam"></label>
+            <label class="field"><span>Tác giả</span><input class="input" placeholder="vd: Ai đó"></label>
+          </div>
+        </section>
+      </div>
+      <div style="flex: 1 1 300px">
+        <p class="sub">b. Sửa truyện có ghi chú EPUB</p>
+        <section class="paper step">
+          <h2><span class="manual">1</span> Ghi chú từ EPUB</h2>
+          <p class="hint">Tô thêm trên trang đọc rồi bấm “Cập nhật thư viện”. Không chọn file Kindle cho truyện này.</p>
+          <div class="from-shelf">
+            <img src="../../novels/chim-hong-hac/cover.jpg" alt="">
+            <div><b>Mê Muội</b><span class="n"><strong>15</strong> highlight · <strong>6</strong> ghi chú</span></div>
+          </div>
+          <a class="tiny-link" href="#">Mở trang đọc →</a>
+        </section>
+      </div>
+      <div style="flex: 1 1 300px">
+        <p class="sub">c. Sửa, EPUB đã xóa khỏi kệ</p>
+        <section class="paper step">
+          <h2><span class="manual">1</span> Ghi chú từ EPUB</h2>
+          <p class="hint">EPUB không còn trên kệ, nên không tô thêm được. 15 highlight đã chép vẫn giữ nguyên.</p>
+          <p class="hint" style="margin: 0">Muốn đọc lại: tải EPUB lên kệ lần nữa (cùng tên), highlight cũ sẽ tự hiện lại trên trang đọc.</p>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 4 ===================== -->
+  <section class="part">
+    <div class="label"><b>4</b><span>“Xóa khỏi kệ” trên trang đọc</span></div>
+    <p class="why">Xóa EPUB không đụng tới truyện trong thư viện. Hộp hỏi lại đổi lời theo tình hình, để không mất highlight do bấm nhầm.</p>
+    <div class="row">
+      <div>
+        <p class="sub">a. Chưa vào thư viện</p>
+        <div class="paper rconfirm">
+          <p>Xóa hẳn “Mê Muội” khỏi kệ? 12 highlight cũng mất theo.</p>
+          <p class="small">Muốn giữ highlight: bấm “Thêm vào thư viện” trước.</p>
+          <div class="rbtns"><button class="danger" type="button">Xóa hẳn</button><button type="button">Thôi</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="sub">b. Đã vào thư viện, đã khớp</p>
+        <div class="paper rconfirm">
+          <p>Xóa “Mê Muội” khỏi kệ?</p>
+          <p class="small">Truyện và 15 highlight trong thư viện vẫn giữ nguyên.</p>
+          <div class="rbtns"><button class="danger" type="button">Xóa khỏi kệ</button><button type="button">Thôi</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="sub">c. Còn highlight mới chưa chép</p>
+        <div class="paper rconfirm">
+          <p>Còn 3 highlight mới chưa vào thư viện.</p>
+          <p class="small">“Cập nhật rồi xóa” chép 3 câu đó sang trước, rồi mới xóa EPUB.</p>
+          <div class="rbtns"><button class="primary" type="button">Cập nhật rồi xóa</button><button class="danger-line" type="button">Xóa luôn</button><button type="button">Thôi</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

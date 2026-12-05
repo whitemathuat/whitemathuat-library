@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản mẫu 3: thư viện + trang truyện khi không có / có highlight EPUB</title>
+<link rel="stylesheet" href="../../css/theme.css">
+<link rel="stylesheet" href="../../css/library.css">
+<link rel="stylesheet" href="../../css/detail.css">
+<style>
+  /* ===== Khung bản mẫu (không phải giao diện thật) ===== */
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 30px 24px 60px; }
+  .intro h1 { font: 500 84px/.9 var(--tall); color: var(--title); }
+  .intro .script { margin-top: 6px; font: italic 500 20px/1.5 var(--hand); color: var(--script); }
+  .part { margin-top: 50px; padding-top: 30px; border-top: 1px dashed rgba(255,255,255,.5); }
+  .label { display: flex; gap: 14px; align-items: baseline; }
+  .label b { font: 600 64px/1 var(--tall); color: var(--title); }
+  .label span { font: 500 26px var(--tall); color: var(--title); }
+  .why { max-width: 800px; margin: 6px 0 22px; font: italic 500 17px/1.55 var(--hand); color: var(--script); }
+  .cap { margin-top: 8px; font: 500 10px var(--mono); letter-spacing: 1.5px; text-transform: uppercase; text-align: center; }
+  .grid > div { display: flex; flex-direction: column; }
+  .grid > div > .card { flex: 1; }
+  .rec { padding: 22px 26px; border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow); font-size: 15px; }
+  .rec li { margin: 4px 0 4px 20px; }
+
+  /* ===== PHẦN MỚI (sẽ chuyển vào css/library.css và css/detail.css) ===== */
+  /* Thẻ thư viện: truyện drop thì bìa phai (đã có); dòng "chưa có highlight" chữ nghiêng nhạt */
+  .meta .none-hl { font: italic 500 13px var(--hand); }
+  .card.dropped .card-cover { filter: grayscale(.85); }
+  /* Trang truyện không có highlight: dòng nhỏ thay cho 3 ô số */
+  .no-hl { margin: 18px 0 22px; font: italic 500 17px var(--hand); color: var(--script); }
+  /* Link "Nghe lại trên kệ Đang đọc" trong thẻ Đọc truyện */
+  .listen-again { display: inline-flex; gap: 6px; align-items: center; margin-top: 6px; padding: 6px 14px; border-radius: 99px; background: var(--yellow); color: var(--ink); font: 500 13px var(--sans); }
+  .listen-again svg { width: 12px; height: 12px; fill: var(--navy); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="intro">
+    <h1>trong thư viện.</h1>
+    <p class="script">bản mẫu 3/3: thẻ sách và trang truyện.</p>
+  </header>
+
+  <!-- ===================== 1 ===================== -->
+  <section class="part">
+    <div class="label"><b>1</b><span>Thẻ ở trang Thư viện</span></div>
+    <p class="why">Truyện có highlight từ EPUB trông <b>y hệt</b> truyện Kindle. Truyện chưa có highlight thì dòng dưới ghi “chưa có highlight”. Truyện drop thì vẫn ghi chỗ dừng như đã duyệt trước đây.</p>
+    <div class="grid">
+      <div>
+        <a class="card loan" href="#">
+          <img class="card-cover" src="../../novels/unknown-lover/cover.jpg" alt="">
+          <span class="rating">★ 10 / 10</span><h3>Unknown Lover</h3><p class="author">Cinzano 505</p>
+          <p class="meta"><span class="nw"><b>159</b> highlight</span> · <span class="nw"><b>142</b> ghi chú</span><br><span class="status s-xong">Đã xong</span></p>
+        </a>
+        <p class="cap">Kindle (như cũ)</p>
+      </div>
+      <div>
+        <a class="card loan" href="#">
+          <img class="card-cover" src="../../novels/chim-hong-hac/cover.jpg" alt="">
+          <span class="rating">★ 8.5 / 10</span><h3>Mê Muội</h3><p class="author">Thiếu Niên Cung</p>
+          <p class="meta"><span class="nw"><b>12</b> highlight</span> · <span class="nw"><b>5</b> ghi chú</span><br><span class="status s-xong">Đã xong</span></p>
+        </a>
+        <p class="cap">Từ EPUB</p>
+      </div>
+      <div>
+        <a class="card loan" href="#">
+          <img class="card-cover" src="../../novels/even-better/cover.jpg" alt="">
+          <span class="rating none">chưa chấm</span><h3>Gió Nam</h3><p class="author">Ai đó</p>
+          <p class="meta"><span class="none-hl">chưa có highlight</span><br><span class="status s-xong">Đã xong</span></p>
+        </a>
+        <p class="cap">Không có highlight</p>
+      </div>
+      <div>
+        <a class="card loan dropped" href="#">
+          <img class="card-cover" src="../../novels/giam-cam-trong-dem-dai/cover.jpg" alt="">
+          <span class="rating none">chưa chấm</span><h3>Đêm Không Trăng</h3><p class="author">Ai đó</p>
+          <p class="meta">dừng ở <b>chương 12</b><br><span class="status">Drop</span></p>
+        </a>
+        <p class="cap">Drop, không highlight</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 2 ===================== -->
+  <section class="part">
+    <div class="label"><b>2</b><span>Trang truyện chưa có highlight</span></div>
+    <p class="why">Không có tab “Annotation” (bấm vào chỉ thấy trang trống thì giống lỗi). Hàng 3 ô số đổi thành một dòng nhỏ “chưa có highlight”, và trang mở thẳng nội dung “Thông tin”. Nếu EPUB của truyện vẫn còn trên kệ thì thẻ “Đọc truyện” có thêm nút vàng <b>Nghe lại</b>. Khi có highlight (Kindle hoặc EPUB), tab Annotation tự hiện lại.</p>
+
+    <div class="book" style="padding: 0">
+      <section class="book-head head-dropped">
+        <div class="book-cover"><img src="../../novels/giam-cam-trong-dem-dai/cover.jpg" alt=""></div>
+        <div class="book-meta">
+          <p class="kicker">sổ tay đọc</p>
+          <h1>Đêm Không Trăng</h1>
+          <p class="author">Ai đó</p>
+          <p class="facts">đọc 01/12 – drop 05/12/2026</p>
+          <p class="rating-line"><span class="mini-drop">Drop · chương 12</span> <span class="rating none">chưa chấm</span></p>
+          <p class="no-hl">chưa có highlight.</p>
+          <div class="head-actions"><a class="edit-book" href="#">Sửa</a></div>
+        </div>
+      </section>
+      <section class="info">
+        <div class="info-card read">
+          <h3>Đọc truyện</h3>
+          <p class="links"><a class="btn" href="#">Chính văn ↗</a></p>
+          <a class="listen-again" href="#"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>Nghe lại trên kệ Đang đọc</a>
+        </div>
+        <div class="info-card drop">
+          <h3>Vì sao drop</h3>
+          <p class="muted drop-when">dừng ở chương 12 · 05/12/2026</p>
+          <p class="drop-reason">mạch truyện chậm quá, để dành lúc khác.</p>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ===================== 3 ===================== -->
+  <section class="part">
+    <div class="label"><b>3</b><span>Trang truyện có highlight từ EPUB</span></div>
+    <p class="why">Giống hệt trang truyện Kindle hiện nay. Chỉ khác dòng vị trí nhỏ dưới mỗi câu: Kindle ghi “Loc 300”, EPUB ghi <b>“đoạn 23”</b> (tên chương đã nằm ngay trên). Công tắc “Hiện vị trí highlight” ở trang Cài đặt vẫn ẩn/hiện dòng này như cũ.</p>
+
+    <div class="book" style="padding: 0">
+      <section class="book-head">
+        <div class="book-cover"><img src="../../novels/chim-hong-hac/cover.jpg" alt=""></div>
+        <div class="book-meta">
+          <p class="kicker">sổ tay đọc</p>
+          <h1>Mê Muội</h1>
+          <p class="author">Thiếu Niên Cung</p>
+          <p class="facts">đọc 01/12 – 05/12/2026</p>
+          <span class="rating">★ 8.5 / 10</span>
+          <ul class="stats"><li><b>12</b><span>highlight</span></li><li><b>5</b><span>ghi chú</span></li><li><b>3</b><span>chương</span></li></ul>
+          <div class="head-actions">
+            <div class="tabs"><button class="active">Annotation</button><button>Thông tin</button></div>
+            <a class="edit-book" href="#">Sửa</a>
+          </div>
+        </div>
+      </section>
+      <section class="reading">
+        <aside class="chapters"><p class="label">Theo chương</p><nav>
+          <a href="#"><span>Chương 4 · Mưa đầu mùa</span><b>2</b></a>
+          <a href="#"><span>Chương 5 · Chiếc ô màu xám</span><b>4</b></a>
+          <a href="#"><span>Chương 9 · Đêm không trăng</span><b>6</b></a>
+        </nav></aside>
+        <div class="notes">
+          <section class="chapter">
+            <h2>Chương 5 · Chiếc ô màu xám</h2>
+            <article class="note">
+              <blockquote class="hl">Anh cầm ô nghiêng hẳn về phía cậu, vai áo bên kia ướt sũng mà không hề hay biết.</blockquote>
+              <p class="my-note">trời ơi cái vai áo</p>
+              <span class="loc">đoạn 2</span>
+            </article>
+            <article class="note">
+              <blockquote class="hl">Cậu không biết từ lúc nào mình lại bắt đầu đếm bước chân của người khác.</blockquote>
+              <p class="my-note">sa vào rồi con ơi</p>
+              <span class="loc">đoạn 4</span>
+            </article>
+            <article class="note">
+              <blockquote class="hl">“Cầm lấy, mai trả cũng được.”</blockquote>
+              <span class="loc">đoạn 5</span>
+            </article>
+          </section>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ===================== 4 ===================== -->
+  <section class="part">
+    <div class="label"><b>4</b><span>Những chỗ không đổi giao diện</span></div>
+    <div class="rec">
+      <ul>
+        <li><b>Trang chủ:</b> vẫn đếm mọi truyện. “Câu của hôm nay” lấy cả câu có ghi chú từ EPUB.</li>
+        <li><b>Trang chủ, link “sách mới nhất”:</b> có thể là truyện chưa có highlight; bấm vào thì tới trang ở mục 2.</li>
+        <li><b>Kệ Đang đọc:</b> truyện đã vào thư viện có thêm chữ nhỏ “đã ở thư viện” dưới tên.</li>
+        <li><b>Kiểm tra tự động (npm run check):</b> chấp nhận truyện không có file Kindle; truyện từ EPUB thì kiểm tra file ghi chú đọc được.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+</body>
+</html>
