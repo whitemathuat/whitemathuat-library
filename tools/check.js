@@ -21,6 +21,8 @@
 // 17. Dung lượng: cách viết MB/GB, máy chủ /api/storage với GitHub/R2/KV giả, mục Dung lượng ở Cài đặt (tools/check_storage.js).
 // 18. Truyện không có file Kindle: đọc review.md, thẻ "chưa có highlight", trang không tab Annotation, nút "Nghe lại" (tools/check_plain_truyen.js).
 // 19. Highlight + ghi chú trên trang đọc EPUB: máy chủ /api/highlights với kho KV giả, lưu trong máy khi chưa gắn kho / mất mạng (tools/check_highlight.js).
+// 20. Trang đọc EPUB -> thư viện: notes.json từ EPUB, "Cập nhật thư viện (n mới)", một nguồn ghi chú, 3 kiểu hỏi "Xóa khỏi kệ",
+//     xóa khỏi kệ bỏ cả highlight trong KV, trang truyện ghi "đoạn N" (tools/check_epub_library.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -44,6 +46,8 @@ import { checkDetail } from "./check_detail.js";
 import { checkPhim } from "./check_phim.js";
 import { checkStorage } from "./check_storage.js";
 import { checkHighlight } from "./check_highlight.js";
+import { checkEpubLibrary } from "./check_epub_library.js";
+import { cleanEpubNotes } from "../js/epub-notes.js";
 
 const errors = [];
 const MAX_COVER_KB = 300; // ảnh bìa nặng hơn mức này là chưa thu nhỏ
@@ -84,15 +88,21 @@ function checkBooks() {
       errors.push(`Sách '${book}': cover.jpg nặng hơn ${MAX_COVER_KB} KB, hãy chạy npm run covers`);
     }
     const notes = path.join(dir, "notes.json");
+    const notebook = path.join(dir, "notebook.html");
     if (fs.existsSync(notes)) {
       try {
-        JSON.parse(readText(notes));
+        const data = JSON.parse(readText(notes));
+        // notes.json không có notebook.html = ghi chú chép từ trang đọc EPUB (DECISIONS 29): phải đúng dạng
+        if (!fs.existsSync(notebook) && !cleanEpubNotes(data)) {
+          errors.push(`Sách '${book}': notes.json không có notebook.html nhưng cũng không phải ghi chú EPUB đúng dạng`);
+        }
+        // Mỗi truyện một nguồn ghi chú: có notebook.html thì notes.json phải là của Kindle
+        if (fs.existsSync(notebook) && data.source === "epub") errors.push(`Sách '${book}': vừa có file Kindle vừa có ghi chú EPUB`);
       } catch (e) {
         errors.push(`Sách '${book}': notes.json hỏng (${e.message})`);
       }
     }
     // notes.json phải khớp với file Kindle (notebook.html), nếu không là quên chạy npm run parse
-    const notebook = path.join(dir, "notebook.html");
     if (fs.existsSync(notebook) && fs.existsSync(notes)) {
       try {
         const fresh = JSON.stringify(parseNotebook(readText(notebook)), null, 2);
@@ -178,6 +188,7 @@ errors.push(...(await checkVoice()));
 errors.push(...(await checkPosition()));
 errors.push(...(await checkStorage()));
 errors.push(...(await checkHighlight()));
+errors.push(...(await checkEpubLibrary()));
 
 if (errors.length) {
   console.log(`CÓ ${errors.length} LỖI:`);

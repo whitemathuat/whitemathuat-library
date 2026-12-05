@@ -35,7 +35,13 @@
       <p class="nb-count" id="nb-count"><b>0</b> highlight · <b>0</b> ghi chú</p>
       <p class="nb-state" id="nb-state">Đang tải highlight…</p>
       <button type="button" class="side-link" id="nb-retry" hidden>Thử lại</button>
-      <!-- Bước 3 (DECISIONS 29): nút "Thêm vào thư viện" / "Cập nhật thư viện" / "Drop" sẽ nằm ở đây -->
+      <!-- Thư viện (js/library-sync.js): chưa có / n highlight mới / đã khớp + nút chính + Drop -->
+      <p class="nb-state" id="nb-lib"></p>
+      <button type="button" class="nb-main" id="nb-main" hidden></button>
+      <div class="nb-links" id="nb-links" hidden>
+        <a id="nb-page" href="#nb" hidden>Xem trang truyện →</a>
+        <button type="button" id="nb-drop">Drop truyện này</button>
+      </div>
     </div>
     <!-- Danh sách highlight theo chương: bấm một dòng là nhảy tới câu đó -->
     <details class="paper toc hl-list" id="hl-list">
@@ -61,7 +67,9 @@
     </div>
     <div class="paper confirm" id="confirm" hidden>
       <p id="confirm-text"></p>
+      <p class="confirm-hint" id="confirm-hint" hidden></p>
       <div class="confirm-buttons">
+        <button type="button" class="primary" id="confirm-sync" hidden>Cập nhật rồi xóa</button>
         <button type="button" class="danger" id="confirm-yes">Xóa hẳn</button>
         <button type="button" id="confirm-no">Thôi</button>
       </div>

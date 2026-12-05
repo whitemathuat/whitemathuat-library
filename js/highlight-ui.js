@@ -4,7 +4,7 @@
 // - Câu đã tô = <span class="mk" data-id> nền tím nhạt; có ghi chú thì thêm class "noted" (chấm hồng).
 // - Bấm câu đã tô -> thẻ (Nghe từ đây / Sửa ghi chú / Bỏ tô), KHÔNG phát tiếng (js/voice-ui.js bỏ qua .mk).
 // - Cột trái: thẻ "Sổ ghi chú" (đếm + trạng thái lưu) và danh sách highlight (bấm = nhảy tới câu đó).
-// host = trang đọc: { chapter(), paragraphs(i), chapterTitle(i), showChapter(i, scroll), playFrom(para) }.
+// host = trang đọc: { chapter(), paragraphs(i), chapterTitle(i), showChapter(i, scroll), playFrom(para), onList() }.
 import { createHighlightStore } from "./highlight-store.js";
 import { newId, trimRange, mergeRange, rangeText, marksInPara, splitPara, countHighlights, groupByChapter, groupLabel, whereLabel } from "./highlight-helpers.js";
 
@@ -97,6 +97,7 @@ export function setupHighlights(info, host) {
     renderNotebook();
     renderList();
     if (card?.id && !find(card.id)) closeCard(); // câu vừa bị bỏ tô (ở máy khác)
+    host.onList?.(); // phần thư viện của thẻ (js/library-sync.js) đếm lại "n mới"
   }
 
   // Bấm một dòng trong danh sách: sang đúng chương, cuộn tới câu, câu sáng lên một chút.
@@ -272,9 +273,14 @@ export function setupHighlights(info, host) {
 
   $("nb-retry").addEventListener("click", () => store.retry());
 
-  store.load();
+  const ready = store.load();
 
   return {
+    ready, // xong lần tải đầu (hỏi máy chủ)
+    list: () => store.list(),
+    status: () => store.status(),
+    // Hiện lại câu cũ từ thư viện (kho đang trống, EPUB vừa tải lên lại)
+    restore: (items) => store.change({ type: "restore", items }),
     // Trang vừa hiện chương i với các đoạn `paras` (như js/dang-doc-helpers.js chapterView).
     chapterShown(i, paras) {
       shown = { chapter: i, paras };

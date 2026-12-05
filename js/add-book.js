@@ -7,6 +7,9 @@
 // Chế độ "Sửa" (books/add.html?sua=ten-thu-muc, mở từ nút "Sửa" ở trang truyện/phim):
 // điền sẵn mọi ô từ review.md + drop.md; loại bị khóa; file Kindle không bắt buộc; chỉ gửi những phần đã đổi.
 // Cũng ở chế độ sửa: nút "Xóa sách" (hỏi lại trước, rồi xóa hẳn cả thư mục).
+// Mở từ trang đọc EPUB (DECISIONS 29 bước 3): books/add.html?tu-ke=<slug> (thêm mới) hoặc ?sua=<slug>&tu-ke=<slug>
+// (đã có trong thư viện, bấm "Drop"): điền sẵn từ gói trang đọc cất tạm (js/shelf-library.js), bước "Từ kệ Đang đọc"
+// thay cho file Kindle, lưu thì chép highlight thành notes.json. Mỗi truyện một nguồn ghi chú: Kindle HOẶC EPUB.
 import { parseNotebook } from "./notebook.js";
 import { parseReviewText } from "./review.js";
 import {
@@ -15,6 +18,8 @@ import {
   cleanDate, isValidDate, dropToSend, phimStats,
 } from "./add-book-helpers.js";
 import { createCropper } from "./cover-crop.js";
+import { readStash, stashKey, stashForm, notesSummary, todayText, syncedKey } from "./shelf-library.js";
+import { libraryHighlights } from "./epub-notes.js";
 
 const MAX_NOTEBOOK_BYTES = 5 * 1024 * 1024;
 
@@ -24,7 +29,15 @@ const existing = JSON.parse($("existing-books").textContent);
 // Những gì người dùng đã chọn.
 // type: "truyen" hoặc "phim".
 // coverChanged: bìa đã được chọn mới hoặc căn lại (khi sửa: chưa đổi thì giữ bìa cũ, không gửi).
-const state = { type: "truyen", notebook: null, data: null, cover: null, coverPicked: false, coverChanged: false, slugEdited: false, saving: false, saved: false, deleting: false };
+// epubNotes: highlight từ trang đọc EPUB sẽ chép vào thư viện (notes.json), null = không chép.
+const state = { type: "truyen", notebook: null, data: null, epubNotes: null, cover: null, coverPicked: false, coverChanged: false, slugEdited: false, saving: false, saved: false, deleting: false };
+
+// Mở từ trang đọc EPUB: gói dữ liệu trang đọc cất tạm (null nếu không có / đã quá cũ)
+const shelfSlug = new URLSearchParams(location.search).get("tu-ke") ?? "";
+const shelf = isValidSlug(shelfSlug) ? readStash(localStorage.getItem(stashKey(shelfSlug)), shelfSlug) : null;
+
+// Tên + tác giả gõ tay (không lấy từ file Kindle): truyện chưa có Kindle, hoặc truyện có ghi chú từ EPUB.
+const usesTyped = () => !state.data || state.data.source === "epub";
 
 // Khi sửa: { slug, ready, oldData (notes.json, chỉ truyện), original (review cũ đã dọn), originalDrop }. Thêm mới: null.
 const editSlug = editSlugFromSearch(location.search);
@@ -175,9 +188,9 @@ function readReview() {
     to: $("to").value,
     stopped_at: $("stopped-at").value,
     drop_date: $("drop-date").value,
-    // Tên: phim = ô tên phim; truyện có file Kindle = "" (tên lấy từ file); truyện không Kindle = ô gõ tay
-    title: state.type === "phim" ? $("film-title").value : state.data ? "" : $("book-title").value,
-    author: state.data ? "" : $("book-author").value,
+    // Tên: phim = ô tên phim; truyện có file Kindle = "" (tên lấy từ file); truyện không Kindle / ghi chú EPUB = ô gõ tay
+    title: state.type === "phim" ? $("film-title").value : usesTyped() ? $("book-title").value : "",
+    author: usesTyped() ? $("book-author").value : "",
     director: $("film-director").value,
     year: $("film-year").value,
     episodes: $("film-episodes").value,
@@ -240,11 +253,13 @@ function renderPreview() {
 
   // Tên, tác giả/đạo diễn, 3 số (truyện: highlight · ghi chú · chương; phim: năm · tập/phút · thể loại)
   // Truyện chưa có file Kindle: tên + tác giả gõ tay, dòng "chưa có highlight" thay cho 3 số.
-  const data = phim ? null : state.data;
-  $("manual-fields").hidden = Boolean(state.data); // có file Kindle thì không cần gõ tay
+  // Ghi chú từ trang đọc EPUB (sắp chép) cũng hiện số và danh sách chương như file Kindle
+  const data = phim ? null : state.data ?? state.epubNotes;
+  const typed = usesTyped();
+  $("manual-fields").hidden = !typed; // có file Kindle thì không cần gõ tay
   const stats = data ? bookStats(data) : { chapters: [], highlights: 0, notes: 0 };
-  $("pv-title").textContent = phim ? review.title || "Tên phim" : data?.title || review.title || "Tên sách";
-  $("pv-author").textContent = phim ? review.director || "Đạo diễn" : data?.author || review.author || "Tác giả";
+  $("pv-title").textContent = phim ? review.title || "Tên phim" : (typed ? review.title : data?.title) || "Tên sách";
+  $("pv-author").textContent = phim ? review.director || "Đạo diễn" : (typed ? review.author : data?.author) || "Tác giả";
   const numbers = phim ? phimStats(review) : data ? [[stats.highlights, "highlight"], [stats.notes, "ghi chú"], [stats.chapters.length, "chương"]] : [];
   const statsBox = $("pv-stats");
   statsBox.replaceChildren();
@@ -292,11 +307,11 @@ function editProblem() {
   }
   if (!state.cover) return "Chưa chọn ảnh.";
   const r = readReview();
-  if (state.type === "truyen" && !state.data && !r.title) return "Chưa nhập tên truyện.";
+  if (state.type === "truyen" && usesTyped() && !r.title) return "Chưa nhập tên truyện.";
   const p = reviewProblem(r);
   if (p) return p;
   const dropSame = dropToSend(r.status, readDrop(), edit.originalDrop) === undefined;
-  if (!state.notebook && !state.coverChanged && sameReview(r, edit.original) && dropSame) return "Chưa sửa gì.";
+  if (!state.notebook && !state.epubNotes && !state.coverChanged && sameReview(r, edit.original) && dropSame) return "Chưa sửa gì.";
   return "";
 }
 
@@ -348,8 +363,10 @@ $("add-form").addEventListener("submit", async (e) => {
     const review = readReview();
     const drop = dropToSend(review.status, readDrop(), edit?.originalDrop ?? "");
     const notebook = state.type === "truyen" ? state.notebook ?? undefined : undefined;
-    const reply = await postBook(buildPayload({ slug, notebook, coverBase64, review, drop }));
+    const epubNotes = state.type === "truyen" ? state.epubNotes ?? undefined : undefined;
+    const reply = await postBook(buildPayload({ slug, notebook, coverBase64, review, drop, epubNotes }));
     state.saved = true;
+    if (epubNotes) rememberSynced(slug, epubNotes);
     $("save").textContent = "Đã lưu";
     showMessage("", "ok");
     const link = Object.assign(document.createElement("a"), {
@@ -476,6 +493,10 @@ async function openForEdit() {
         $("notebook-hint").textContent = "Truyện này chưa có file Kindle. Có thì chọn ở đây: tên, tác giả và highlight lấy theo file. Không thì sửa tên, tác giả ở dưới.";
         $("notebook-name").textContent = "Chọn file Kindle .html (không bắt buộc)";
       }
+      // Mỗi truyện một nguồn ghi chú: truyện có ghi chú EPUB không chọn file Kindle.
+      // Mở từ trang đọc (bấm "Drop"): truyện chưa có ghi chú / ghi chú EPUB thì chép luôn highlight mới.
+      if (shelf?.notes && (!edit.oldData || edit.oldData.source === "epub")) state.epubNotes = shelf.notes;
+      if (edit.oldData?.source === "epub" || state.epubNotes) showEpubStep(entry);
     }
 
     // Review cũ + lý do drop cũ -> điền vào các ô
@@ -484,7 +505,9 @@ async function openForEdit() {
     const dropRes = await fetchBookFile("drop.md");
     edit.originalDrop = dropRes ? (await dropRes.text()).trim() : "";
     $("drop-text").value = edit.originalDrop;
+    if (!$("book-title").value && edit.oldData?.source === "epub") $("book-title").value = edit.oldData.title;
     edit.original = readReview();
+    if (shelf?.drop) fillFromShelf(); // bấm "Drop" trên trang đọc: điền sẵn phần drop (vẫn là một chỗ sửa)
 
     // Bìa / poster cũ -> vào khung căn (phần xem trước hiện ảnh gốc cho tới khi căn lại)
     const coverRes = await fetchBookFile("cover.jpg");
@@ -497,7 +520,7 @@ async function openForEdit() {
     }
 
     edit.ready = true;
-    const title = state.type === "phim" ? edit.original.title : edit.oldData?.title ?? edit.original.title;
+    const title = state.type === "phim" || usesTyped() ? edit.original.title : edit.oldData?.title ?? edit.original.title;
     $("delete-question").textContent = deleteQuestion(title || edit.slug, state.type);
     $("delete").textContent = state.type === "phim" ? "Xóa phim" : "Xóa sách";
     $("delete-zone").hidden = false;
@@ -508,6 +531,103 @@ async function openForEdit() {
   }
 }
 
+// ---------- Từ kệ Đang đọc (DECISIONS 29 bước 3) ----------
+// Lưu xong mà có chép highlight: nhớ trong máy để trang đọc báo "đã khớp" ngay, bỏ gói cất tạm.
+function rememberSynced(slug, notes) {
+  try {
+    const items = libraryHighlights(notes).map(({ id, text, note }) => ({ id, text, note }));
+    localStorage.setItem(syncedKey(slug), JSON.stringify({ at: Date.now(), items }));
+    localStorage.removeItem(stashKey(slug));
+  } catch {
+    // bộ nhớ trình duyệt đầy: trang đọc tự biết sau khi thư viện dựng lại
+  }
+}
+
+// Bước đầu của truyện đổi thành "Từ kệ Đang đọc" (thêm mới) hoặc "Ghi chú từ EPUB" (sửa): không chọn file Kindle.
+// entry = truyện trong thư viện (khi sửa), null khi thêm mới.
+function showEpubStep(entry) {
+  const notes = state.epubNotes ?? edit?.oldData;
+  const count = notesSummary(notes);
+  $("notebook-pick").hidden = true;
+  $("from-shelf").hidden = false;
+  $("from-shelf-title").textContent = shelf?.title ?? entry?.title ?? "";
+  $("from-shelf-author").textContent = shelf?.author ?? notes?.author ?? "";
+  const numbers = `${count.highlights} highlight · ${count.notes} ghi chú · ${count.chapters} chương`;
+  const onShelf = Boolean(shelf || entry?.onShelf);
+  let line = "Chưa tô câu nào: truyện vào thư viện với dòng “chưa có highlight”.";
+  if (state.epubNotes) line = `${numbers} sẽ được chép vào`;
+  else if (count.highlights) line = `${count.highlights} highlight · ${count.notes} ghi chú đã chép`;
+  $("from-shelf-count").textContent = line;
+  if (onShelf) {
+    $("from-shelf-link").hidden = false;
+    $("from-shelf-link").href = `../dang-doc/doc.html?sach=${shelf?.slug ?? entry.slug}`;
+  }
+  if (shelf?.cover) {
+    $("from-shelf-cover").hidden = false;
+    $("from-shelf-cover").src = `../${shelf.cover}`;
+  }
+  if (!edit) {
+    $("truyen-step-name").textContent = "Từ kệ Đang đọc";
+    $("notebook-hint").textContent = "Highlight và ghi chú lấy từ trang đọc, không cần file Kindle.";
+  } else {
+    $("truyen-step-name").textContent = "Ghi chú từ EPUB";
+    $("notebook-hint").textContent = onShelf
+      ? "Tô thêm trên trang đọc rồi bấm “Cập nhật thư viện”. Không chọn file Kindle cho truyện này (mỗi truyện một nguồn ghi chú)."
+      : `EPUB không còn trên kệ, nên không tô thêm được. ${count.highlights} highlight đã chép vẫn giữ nguyên. Muốn đọc lại: tải EPUB lên kệ lần nữa (cùng tên thư mục), highlight cũ sẽ tự hiện lại trên trang đọc.`;
+  }
+  $("manual-or").textContent = "Tên & tác giả (sửa nếu cần)";
+}
+
+// Điền sẵn từ gói trang đọc: thêm mới = tên, tác giả, ngày; bấm "Drop" = trạng thái drop, dừng ở chương đang đọc.
+function fillFromShelf() {
+  const form = stashForm(shelf, todayText());
+  if (!edit) {
+    $("book-title").value = form.title;
+    $("book-author").value = form.author;
+    $("from").value = form.from;
+  }
+  setRadio("status", form.status);
+  $("drop-fields").hidden = form.status !== "drop";
+  if (!edit) $("to").value = form.to;
+  if (form.status === "drop") {
+    $("stopped-at").value = form.stopped_at;
+    $("drop-date").value = form.drop_date;
+  }
+}
+
+// Thêm mới từ kệ: loại khóa ở Truyện, tên thư mục = tên trên kệ (để trang đọc và trang truyện nối với nhau), bìa của EPUB.
+async function openFromShelf() {
+  for (const r of document.querySelectorAll('input[name="type"]')) r.disabled = true;
+  state.epubNotes = shelf.notes;
+  $("back").textContent = "← Trang đọc";
+  $("back").href = `../dang-doc/doc.html?sach=${shelf.slug}`;
+  $("page-sub").textContent = `${shelf.drop ? "drop" : "đưa"} “${shelf.title}” từ kệ đang đọc ${shelf.drop ? "và ghi lại vì sao" : "lên thư viện"}.`;
+  $("slug").value = shelf.slug;
+  $("slug").readOnly = true;
+  state.slugEdited = true;
+  $("slug-hint").textContent = "Giống tên trên kệ Đang đọc, để trang đọc và trang truyện nối với nhau.";
+  showEpubStep(null);
+  fillFromShelf();
+  renderPreview();
+  update(true);
+  if (!shelf.cover) return;
+  // Bìa của EPUB vào khung căn (vẫn kéo / phóng lại hoặc chọn ảnh khác được)
+  try {
+    const res = await fetch(`../${shelf.cover}`);
+    if (!res.ok) throw new Error(`lỗi ${res.status}`);
+    $("crop").hidden = false;
+    await cropper.load(await res.blob());
+    state.coverPicked = true;
+    $("cover-name").textContent = "Đang dùng bìa của EPUB (bấm để chọn ảnh khác)";
+    refreshCover();
+  } catch (err) {
+    $("crop").hidden = true;
+    showMessage(`Không lấy được bìa của EPUB (${err.message}), chọn ảnh khác nhé.`, "error");
+  }
+}
+
 applyType();
 renderPreview();
 if (edit) openForEdit();
+else if (shelf) openFromShelf();
+else if (shelfSlug) showMessage("Không thấy dữ liệu từ trang đọc (có thể đã quá 1 ngày). Mở lại trang đọc rồi bấm “Thêm vào thư viện” lần nữa.", "error");

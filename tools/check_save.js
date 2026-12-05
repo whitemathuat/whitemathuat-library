@@ -14,13 +14,15 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
 // reviews = { "ten-sach": "nội dung review.md cũ" } (để thử việc giữ ngày thêm sách khi sửa).
 // existingBooks = truyện đã có (có notebook.html); phimBooks = phim đã có (không có notebook.html);
 // plainBooks = truyện không có file Kindle (DECISIONS 30, chỉ review.md + cover.jpg); dropFiles = những cuốn/phim đang có drop.md.
-export function fakeGithub({ existingBooks = [], phimBooks = [], plainBooks = [], dropFiles = [], refConflicts = 0, reviews = {} } = {}) {
+// epubBooks = truyện có ghi chú chép từ trang đọc EPUB (notes.json, không có notebook.html; DECISIONS 29 bước 3).
+export function fakeGithub({ existingBooks = [], phimBooks = [], plainBooks = [], epubBooks = [], dropFiles = [], refConflicts = 0, reviews = {} } = {}) {
   const calls = [];
   // Các file đang có của một cuốn/phim trên GitHub giả (null = không có thư mục đó)
   const filesOf = (slug) => {
     const drop = dropFiles.includes(slug) ? ["drop.md"] : [];
     if (existingBooks.includes(slug)) return ["cover.jpg", ...drop, "index.html", "notebook.html", "notes.json", "review.md"];
     if (phimBooks.includes(slug) || plainBooks.includes(slug)) return ["cover.jpg", ...drop, "index.html", "review.md"];
+    if (epubBooks.includes(slug)) return ["cover.jpg", ...drop, "index.html", "notes.json", "review.md"];
     return null;
   };
   const fetchFn = async (url, opts) => {

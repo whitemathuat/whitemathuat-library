@@ -6,7 +6,8 @@
 //
 //   POST /api/save-reading -> thêm sách (file đã có trong R2):
 //     { slug, title, author, lang: "vi"|"en"|"zh", cover: "base64 JPEG" (không bắt buộc) }
-//   POST /api/save-reading -> xóa sách khỏi kệ: { slug, delete: true } (xóa cả file trong R2)
+//   POST /api/save-reading -> xóa sách khỏi kệ: { slug, delete: true } (xóa cả file trong R2 và highlight "hl:<slug>" trong KV;
+//     truyện cùng tên trong thư viện novels/ giữ nguyên)
 //   POST /api/save-reading -> đổi ngôn ngữ (lúc tải lên chọn sai): { slug, setLang: "vi"|"en"|"zh" }
 // Cùng luật, cùng chìa khóa GITHUB_TOKEN với functions/api/save-book.js.
 
@@ -100,6 +101,8 @@ export async function handleReading(request, env, fetchFn = fetch) {
         sha = await commitFiles(fetchFn, token, branch, `Website: remove reading book ${slug}`, files);
       }
       if (inR2) await bucket.delete(key);
+      // Highlight trên trang đọc (kho KV, DECISIONS 31) cũng bỏ đi. Truyện trong thư viện (novels/) không bị đụng tới.
+      if (env.VI_TRI) await env.VI_TRI.delete(`hl:${slug}`);
       return json({ ok: true, message: "Đã xóa. Kệ sẽ cập nhật sau khoảng 1–2 phút.", branch, commit: sha });
     }
 

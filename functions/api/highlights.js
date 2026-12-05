@@ -5,6 +5,7 @@
 //   GET  /api/highlights?sach=<slug>        -> { ok: true, highlights: [...] }
 //   POST /api/highlights  JSON { slug, change }  -> { ok: true, highlights: [...] }  (danh sách sau khi đổi)
 //     change = { type: "add", item } | { type: "note", id, note } | { type: "remove", id }
+//            | { type: "restore", items } (EPUB tải lên lại: hiện lại câu đã chép vào thư viện, chỉ khi kho trống)
 //   Lỗi -> JSON { ok: false, code, message }, code: "setup" (chưa gắn kho VI_TRI), "input" (dữ liệu sai).
 //
 // Mỗi lần tô / sửa / bỏ gửi một thay đổi nhỏ (không gửi cả danh sách), nên hai máy tô cùng lúc không xóa
@@ -14,6 +15,7 @@ import { UserError, json, checkJsonRequest } from "./save-book.js";
 import { SLUG_RE, cleanList, applyChange } from "../../js/highlight-helpers.js";
 
 const MAX_BODY = 12_000; // một câu tô + ghi chú, vài nghìn ký tự là cùng
+const MAX_RESTORE_BODY = 4_000_000; // "restore" gửi cả danh sách cũ một lần (mỗi câu vẫn bị kiểm tra như thường)
 
 function hlError(code, message, status) {
   const err = new UserError(message, status);
@@ -57,13 +59,15 @@ export async function handleHighlights(request, env, now = Date.now()) {
 
     checkJsonRequest(request, url); // chặn trang lạ + chỉ nhận JSON (giống Lưu sách)
     const text = await request.text();
-    if (text.length > MAX_BODY) throw hlError("input", "Câu tô hoặc ghi chú quá dài", 413);
+    const restore = text.length > MAX_BODY && text.length <= MAX_RESTORE_BODY && /"type"\s*:\s*"restore"/.test(text);
+    if (text.length > MAX_BODY && !restore) throw hlError("input", "Câu tô hoặc ghi chú quá dài", 413);
     let body;
     try {
       body = JSON.parse(text);
     } catch {
       throw hlError("input", "Dữ liệu gửi lên không đọc được", 400);
     }
+    if (text.length > MAX_BODY && body?.change?.type !== "restore") throw hlError("input", "Câu tô hoặc ghi chú quá dài", 413);
     const slug = readSlug(body?.slug);
     const saved = await readSaved(kv, slug);
     const next = applyChange(saved, body.change, now);

@@ -6,19 +6,20 @@
 // và trên máy chủ cho mọi máy (bước C, js/listen-position.js); mở sách thì hiện nút "Nghe tiếp từ ...".
 // Trình phát giọng đọc (bước B): js/voice-ui.js; trang này là "host" của nó (xem js/voice-player.js).
 // Highlight + ghi chú (DECISIONS 29 bước 2): js/highlight-ui.js.
+// Đưa vào thư viện / cập nhật / drop + hộp hỏi "Xóa khỏi kệ" theo tình hình (bước 3): js/library-sync.js.
 import { openEpub } from "./epub-book.js";
 import { setupVoice } from "./voice-ui.js";
 import { createPositionSync } from "./listen-position.js";
 import { resumeLabel } from "./position-helpers.js";
 import { LANG_LABELS, readerParams, clampChapter, chapterView, epubUrl } from "./dang-doc-helpers.js";
-import { removeQuestion } from "./storage-helpers.js";
 import { setupHighlights } from "./highlight-ui.js";
+import { setupLibrarySync } from "./library-sync.js";
 
 const $ = (id) => document.getElementById(id);
 const books = JSON.parse($("shelf-books").textContent);
 const params = readerParams(location.search);
 const info = books.find((b) => b.slug === params.slug);
-const reader = { epub: null, chapter: 0, voice: null, notes: null };
+const reader = { epub: null, chapter: 0, voice: null, notes: null, library: null };
 const paraCache = new Map(); // số chương -> Promise<các đoạn> (giữ vài chương gần nhất)
 const sync = createPositionSync(params.slug);
 let active = false; // người dùng đã nghe hoặc đổi chương trong lần mở này (mới ghi chỗ nghe khi rời trang)
@@ -183,27 +184,46 @@ $("lang-save").addEventListener("click", async () => {
 });
 
 // ---------- Xóa khỏi kệ (hỏi lại trước) ----------
+// Lời hỏi đổi theo tình hình (DECISIONS 29): chưa vào thư viện = highlight mất theo; đã vào = thư viện giữ nguyên;
+// còn highlight chưa chép = thêm nút "Cập nhật rồi xóa". Xóa EPUB không bao giờ đụng tới truyện trong thư viện.
+const confirmButtons = ["confirm-sync", "confirm-yes", "confirm-no"];
+const lockConfirm = (locked) => confirmButtons.forEach((id) => ($(id).disabled = locked));
+
 $("remove").addEventListener("click", () => {
-  $("confirm-text").textContent = removeQuestion(info);
+  const dialog = reader.library?.removeDialog() ?? { text: `Xóa hẳn “${info.title}” khỏi kệ? Mất cả file EPUB.`, hint: "", yes: "Xóa hẳn", sync: false };
+  $("confirm-text").textContent = dialog.text;
+  $("confirm-hint").textContent = dialog.hint;
+  $("confirm-hint").hidden = !dialog.hint;
+  $("confirm-yes").textContent = dialog.yes;
+  $("confirm-sync").hidden = !dialog.sync;
   openBox("confirm");
 });
 $("confirm-no").addEventListener("click", () => openBox(null));
-$("confirm-yes").addEventListener("click", async () => {
-  $("confirm-yes").disabled = true;
-  $("confirm-no").disabled = true;
+
+async function removeFromShelf() {
   showMessage("Đang xóa trên GitHub, chờ chút…");
   try {
     const reply = await saveReading({ slug: info.slug, delete: true });
     sync.forget();
     reader.notes?.forget();
+    reader.library?.forget();
     localStorage.removeItem(langKey);
     $("confirm").hidden = true;
     showMessage(reply.message, "ok");
   } catch (err) {
     showMessage(`Chưa xóa được: ${err.message}`, "error");
-    $("confirm-yes").disabled = false;
-    $("confirm-no").disabled = false;
+    lockConfirm(false);
   }
+}
+$("confirm-yes").addEventListener("click", () => {
+  lockConfirm(true);
+  removeFromShelf();
+});
+// "Cập nhật rồi xóa": chép highlight mới sang thư viện trước; chép không được thì không xóa
+$("confirm-sync").addEventListener("click", async () => {
+  lockConfirm(true);
+  if (await reader.library.sync()) await removeFromShelf();
+  else lockConfirm(false);
 });
 
 // ---------- Mở sách ----------
@@ -250,6 +270,13 @@ async function start() {
     chapterTitle: (i) => reader.epub.chapters[i]?.title,
     showChapter,
     playFrom: (para) => reader.voice.player.playFrom(para),
+    onList: () => reader.library?.render(),
+  });
+  reader.library = setupLibrarySync(info, {
+    notes: reader.notes,
+    chapter: () => reader.chapter,
+    chapterTitle: (i) => reader.epub.chapters[i]?.title ?? "",
+    showMessage,
   });
   $("hl-list").open = !matchMedia("(max-width: 760px)").matches;
   const local = sync.local();

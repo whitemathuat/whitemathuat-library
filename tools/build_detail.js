@@ -49,8 +49,8 @@ function renderEntry(entry) {
   const parts = ['<article class="note">'];
   if (highlight) parts.push(`  <blockquote class="hl">${escape(highlight)}</blockquote>`);
   if (note) parts.push(`  <p class="my-note">${escape(note)}</p>`);
-  // Vị trí: "Loc 89", hoặc "Trang 7" khi file Kindle chỉ ghi số trang
-  const loc = entry.location != null ? `Loc ${entry.location}` : entry.page != null ? `Trang ${entry.page}` : "Loc";
+  // Vị trí: "Loc 89", hoặc "Trang 7" khi file Kindle chỉ ghi số trang, hoặc "đoạn 23" khi ghi chú từ EPUB
+  const loc = entry.location != null ? `Loc ${entry.location}` : entry.page != null ? `Trang ${entry.page}` : entry.para != null ? `đoạn ${entry.para}` : "Loc";
   parts.push(`  <span class="loc">${escape(loc)}</span>`);
   parts.push("</article>");
   return parts.join("\n");

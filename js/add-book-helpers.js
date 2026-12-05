@@ -151,9 +151,11 @@ export function reviewProblem(review) {
 // để sách mới (hoặc sách vừa sửa) đứng đầu thư viện.
 // Khi sửa sách: notebook / coverBase64 / drop để trống (undefined) = giữ file cũ, không gửi.
 // drop = lý do drop (file drop.md); chữ rỗng "" = xóa drop.md cũ.
-export function buildPayload({ slug, notebook, coverBase64, review = {}, drop }) {
+// epubNotes = highlight chép từ trang đọc EPUB (notes.json, js/epub-notes.js); không gửi cùng file Kindle.
+export function buildPayload({ slug, notebook, coverBase64, review = {}, drop, epubNotes }) {
   const payload = { slug };
   if (notebook != null) payload.notebook = notebook;
+  else if (epubNotes != null) payload.epub_notes = epubNotes;
   if (coverBase64 != null) payload.cover = coverBase64;
   payload.review = cleanReview(review);
   if (drop != null) payload.drop = String(drop).trim();

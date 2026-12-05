@@ -29,15 +29,22 @@
     </div>
 
     <section class="paper step" data-for="truyen">
-      <h2><span></span> Truyện</h2>
+      <h2><span></span> <b id="truyen-step-name">Truyện</b></h2>
       <p class="hint" id="notebook-hint">Có file Kindle thì chọn, tên và tác giả tự điền (Kindle: mở sách → Notebook → Export → kiểu HTML). Không có (ví dụ truyện drop, đọc ở chỗ khác) thì gõ tay.</p>
-      <label class="pick">
+      <label class="pick" id="notebook-pick">
         <input type="file" id="notebook-file" accept=".html,.htm,text/html">
         <span id="notebook-name">Chọn file Kindle .html (không bắt buộc)</span>
       </label>
+      <!-- Ghi chú từ kệ Đang đọc (DECISIONS 29 bước 3): thay cho chọn file Kindle khi mở từ trang đọc,
+           hoặc khi sửa truyện có ghi chú từ EPUB. JS điền bìa nhỏ, tên, số highlight. -->
+      <div class="from-shelf" id="from-shelf" hidden>
+        <img id="from-shelf-cover" alt="" hidden>
+        <div><b id="from-shelf-title"></b><i id="from-shelf-author"></i><span class="n" id="from-shelf-count"></span>
+          <a class="n" id="from-shelf-link" hidden>Mở trang đọc →</a></div>
+      </div>
       <!-- Gõ tay tên + tác giả: chỉ hiện khi chưa có file Kindle (JS ẩn khi đã chọn file) -->
       <div id="manual-fields">
-        <p class="or">hoặc gõ tay</p>
+        <p class="or" id="manual-or">hoặc gõ tay</p>
         <div class="fields two">
           <label class="field"><span>Tên truyện</span>
             <input class="input" type="text" id="book-title" autocomplete="off" placeholder="vd: Gió Nam"></label>

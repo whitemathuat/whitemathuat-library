@@ -37,6 +37,15 @@ em[data-for] { font-style: inherit; }
 .step h2 span::before { content: counter(step); }
 .step h2 { display: flex; align-items: center; gap: 10px; font: 600 26px/1.1 var(--tall); }
 .step h2 span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--navy); color: var(--text); font: 500 12px var(--mono); }
+.step h2 b { font-weight: inherit; }
+/* Bước "Từ kệ Đang đọc" / "Ghi chú từ EPUB": bìa nhỏ + tên + số highlight sẽ chép (DECISIONS 29 bước 3) */
+.from-shelf { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 12px; background: var(--paper-hover); }
+.from-shelf[hidden], .from-shelf [hidden] { display: none; }
+.from-shelf img { flex: 0 0 52px; width: 52px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; }
+.from-shelf b { display: block; font: 600 22px/1.1 var(--tall); color: var(--navy); overflow-wrap: anywhere; }
+.from-shelf i { font: italic 500 14px var(--hand); color: var(--muted); }
+.from-shelf .n { display: block; margin-top: 4px; font: 400 12px/1.5 var(--mono); }
+.from-shelf a.n { color: var(--navy); text-decoration: underline; text-underline-offset: 3px; }
 .hint { margin: 6px 0 12px; font: italic 500 14px/1.5 var(--hand); color: var(--muted); }
 
 /* Nút chọn file: giấu ô chọn file thật, hiện một nút viền nét đứt */

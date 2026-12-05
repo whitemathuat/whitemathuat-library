@@ -74,6 +74,17 @@ export function isPlainTruyenFolder(dir) {
 // Truyện có ghi chú (highlight / ghi chú) không. Không có: thẻ "chưa có highlight", trang không có tab Annotation.
 export const hasNotes = (book) => book.data != null;
 
+// Ghi chú của truyện novels/<slug> từ đâu (mỗi truyện một nguồn, DECISIONS 29):
+// "kindle" (notebook.html), "epub" (notes.json chép từ trang đọc, không có notebook.html),
+// "none" (truyện chưa có highlight), null (không có truyện này trong thư viện, hoặc là phim).
+export function notesSource(slug, dir = NOVELS_DIR) {
+  const bookDir = path.join(dir, slug);
+  if (!fs.existsSync(bookDir)) return null;
+  if (fs.existsSync(path.join(bookDir, "notebook.html"))) return "kindle";
+  if (fs.existsSync(path.join(bookDir, "notes.json"))) return "epub";
+  return isPlainTruyenFolder(bookDir) ? "none" : null;
+}
+
 // Các khóa mới trong review.md (dùng chung cho truyện và phim; khóa nào thiếu thì để trống).
 function itemMeta(meta, type, bookDir) {
   const dropFile = path.join(bookDir, "drop.md");
@@ -139,10 +150,12 @@ export function readBooks(dir = NOVELS_DIR) {
       console.log(`Lỗi đọc ${notesFile}: ${e.message}`);
       continue;
     }
+    // Ghi chú từ EPUB: tên + tác giả sửa ở trang Sửa nằm trong review.md, nên ưu tiên review.md
+    const epub = data.source === "epub";
     books.push({
       ...common,
-      title: data.title ?? "Unknown Title",
-      author: data.author ?? "Unknown Author",
+      title: (epub && meta.title) || (data.title ?? "Unknown Title"),
+      author: (epub && meta.author) || (data.author ?? "Unknown Author"),
       ...countStats(data),
       chapters: countChapters(data),
       ...itemMeta(meta, "truyen", bookDir),

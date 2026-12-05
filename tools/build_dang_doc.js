@@ -8,6 +8,7 @@ import path from "node:path";
 import { ROOT_DIR, readText, writeText, fillTemplate, escape, listDirs } from "./utils.js";
 import { renderNav, renderFooter } from "./layout.js";
 import { LANG_LABELS } from "../js/dang-doc-helpers.js";
+import { notesSource } from "./books.js";
 
 export const SHELF_DIR = path.join(ROOT_DIR, "dang-doc");
 const COVER_COLORS = ["#1d3586", "#6b6f95", "#e389ad", "#26409a"]; // bìa tạm khi EPUB không có bìa
@@ -19,7 +20,9 @@ const dayNumber = (date) => {
 };
 
 // Đọc mọi sách trên kệ, mới thêm trước (cùng ngày thì theo tên, thứ tự tiếng Việt).
-export function readShelf() {
+// library = thư viện có truyện cùng tên thư mục không và ghi chú từ đâu (null / "none" / "epub" / "kindle", DECISIONS 29).
+// novelsDir: thư mục thư viện (bài kiểm tra dùng thư mục tạm).
+export function readShelf(novelsDir) {
   const collator = new Intl.Collator("vi");
   const books = [];
   for (const slug of listDirs(SHELF_DIR)) {
@@ -39,6 +42,7 @@ export function readShelf() {
       lang: String(info.lang ?? ""),
       added: String(info.added ?? ""),
       cover: info.cover ? String(info.cover) : null,
+      library: notesSource(slug, novelsDir),
     });
   }
   return books.sort((a, b) => dayNumber(b.added) - dayNumber(a.added) || collator.compare(a.title, b.title));
@@ -56,7 +60,8 @@ function renderCard(book, i) {
   return `  <a class="shelf-book" href="doc.html?sach=${escape(book.slug)}">
     <span class="shelf-cover">${renderCover(book, i)}</span>
     <span class="shelf-title">${escape(book.title)}</span>
-    <span class="shelf-meta">${escape(meta)}</span>
+    <span class="shelf-meta">${escape(meta)}</span>${book.library ? `
+    <span class="shelf-lib">đã ở thư viện</span>` : ""}
   </a>`;
 }
 

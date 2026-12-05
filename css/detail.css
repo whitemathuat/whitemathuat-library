@@ -65,9 +65,9 @@
 /* Highlight: tô nền như bút dạ quang, từng dòng một */
 .hl { display: inline; padding: 2px 4px; border-radius: 3px; font: 400 17px/1.75 var(--sans);
   background: linear-gradient(transparent 12%, var(--highlight) 12%, var(--highlight) 92%, transparent 92%);
-  -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-/* Ghi chú của mình: chữ nghiêng, nhỏ hơn, dòng riêng bên dưới */
-.my-note { margin-top: 8px; font: italic 500 15px/1.5 var(--hand); color: var(--note-ink); }
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: pre-line; }
+/* Ghi chú của mình: chữ nghiêng, nhỏ hơn, dòng riêng bên dưới (ghi chú từ EPUB có thể xuống dòng) */
+.my-note { margin-top: 8px; font: italic 500 15px/1.5 var(--hand); color: var(--note-ink); white-space: pre-line; }
 .loc { display: block; margin-top: 6px; font: 400 10px var(--mono); letter-spacing: 1px; color: var(--muted); }
 
 /* Tab Thông tin: 2 thẻ giấy */

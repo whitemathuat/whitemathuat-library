@@ -14,10 +14,16 @@
 //                 type, status, from, to, stopped_at, drop_date,          (DECISIONS 24, đều không bắt buộc)
 //                 title, director, year, episodes, minutes, genre }       (phim; phim bắt buộc có title)
 //                 title, author                                            (truyện không có file Kindle, bắt buộc có title; DECISIONS 30)
-//       drop: "lý do drop" (ghi file drop.md; chữ rỗng "" = xóa drop.md) (không bắt buộc) }
+//       drop: "lý do drop" (ghi file drop.md; chữ rỗng "" = xóa drop.md) (không bắt buộc)
+//       epub_notes: { title, author, source: "epub", sections }  (highlight chép từ trang đọc EPUB -> notes.json;
+//                   không bắt buộc; DECISIONS 29 bước 3, dạng ở js/epub-notes.js) }
+//     Mỗi truyện chỉ một nguồn ghi chú: Kindle (notebook.html) HOẶC EPUB (notes.json không có notebook.html).
+//     Gửi lẫn hai nguồn, hoặc đổi nguồn của truyện đã có, đều bị từ chối kèm lời giải thích.
 //     Khóa nào không gửi thì giữ giá trị cũ trong review.md (sửa sách không làm mất ngày, trạng thái...).
 //   POST /api/save-book  -> xóa hẳn một cuốn: { slug: "ten-sach", delete: true }
 //     (xóa cả thư mục novels/ten-sach trong một lần lưu; vẫn lấy lại được từ lịch sử Git)
+
+import { cleanEpubNotes, MAX_NOTES_BYTES } from "../../js/epub-notes.js";
 
 const REPO = "whitemathuat/whitemathuat-library";
 const PRODUCTION_HOST = "whitemathuat-library.pages.dev"; // trang chính -> nhánh main (lên mạng)
@@ -176,6 +182,9 @@ export function checkSlug(body) {
   return slug;
 }
 
+// Lời giải thích khi trộn hai nguồn ghi chú (DECISIONS 29)
+const ONE_SOURCE = "Mỗi truyện chỉ một nguồn ghi chú: file Kindle HOẶC highlight từ trang đọc EPUB, không trộn hai nguồn.";
+
 // Kiểm tra dữ liệu gửi lên, trả về danh sách file cần ghi: [{ path, content, encoding }]
 function filesFromBody(body) {
   const slug = checkSlug(body);
@@ -187,6 +196,15 @@ function filesFromBody(body) {
     if (new TextEncoder().encode(html).length > MAX_NOTEBOOK_BYTES) throw new UserError("File notebook quá lớn (tối đa 5 MB)");
     if (!html.includes("bookTitle")) throw new UserError("File này không giống file notebook xuất từ Kindle");
     files.push({ path: `${dir}/notebook.html`, content: html, encoding: "utf-8" });
+  }
+
+  // Highlight + ghi chú chép từ trang đọc EPUB -> notes.json (cùng dạng trang truyện đã đọc)
+  let epubNotes = null;
+  if (body.epub_notes != null) {
+    if (body.notebook != null) throw new UserError(ONE_SOURCE);
+    if (new TextEncoder().encode(JSON.stringify(body.epub_notes)).length > MAX_NOTES_BYTES) throw new UserError("Ghi chú EPUB quá lớn (tối đa 5 MB)");
+    epubNotes = cleanEpubNotes(body.epub_notes);
+    if (!epubNotes) throw new UserError("Ghi chú từ EPUB không đúng dạng");
   }
 
   if (body.cover != null) {
@@ -215,8 +233,8 @@ function filesFromBody(body) {
     if (dropText) files.push({ path: `${dir}/drop.md`, content: `${dropText}\n`, encoding: "utf-8" });
   }
 
-  if (!files.length && dropText === null) throw new UserError("Chưa có gì để lưu");
-  return { slug, dir, files, dropText };
+  if (!files.length && dropText === null && !epubNotes) throw new UserError("Chưa có gì để lưu");
+  return { slug, dir, files, dropText, epubNotes };
 }
 
 // Đọc review.md cũ trên GitHub: { added: "dd/mm/yyyy" hoặc null, meta: { khóa: giá trị } }.
@@ -357,7 +375,7 @@ export async function handleSave(request, env, fetchFn = fetch) {
       return json({ ok: true, message: "Đã xóa. Thư viện sẽ cập nhật sau khoảng 1–2 phút.", branch, commit: sha });
     }
 
-    const { slug, dir, files, dropText } = filesFromBody(body);
+    const { slug, dir, files, dropText, epubNotes } = filesFromBody(body);
     const hasFile = (name) => files.some((f) => f.path.endsWith(`/${name}`));
 
     // Truyện hay phim: theo review gửi lên, không gửi thì theo review.md cũ.
@@ -373,7 +391,18 @@ export async function handleSave(request, env, fetchFn = fetch) {
       if (!old && (!body.review || !hasFile("cover.jpg"))) throw new UserError("Phim mới cần có tên phim và poster");
     } else if (!notebookOnGithub && !old && (!body.review || !hasFile("cover.jpg"))) {
       // Truyện mới không có file Kindle (DECISIONS 30): cần tên truyện (trong review) + ảnh bìa.
-      throw new UserError("Truyện mới cần file Kindle, hoặc tên truyện gõ tay + ảnh bìa");
+      throw new UserError(epubNotes && !body.review ? "Truyện này chưa có trong thư viện: bấm “Thêm vào thư viện” trước" : "Truyện mới cần file Kindle, hoặc tên truyện gõ tay + ảnh bìa");
+    }
+
+    // Mỗi truyện một nguồn ghi chú (DECISIONS 29): truyện Kindle không nhận highlight EPUB,
+    // truyện đã có highlight EPUB (notes.json mà không có notebook.html) không nhận file Kindle.
+    if (epubNotes) {
+      if (type === "phim") throw new UserError("Phim không có highlight");
+      if (notebookOnGithub) throw new UserError(`${ONE_SOURCE} Truyện này đã có ghi chú từ file Kindle.`, 409);
+    } else if (hasFile("notebook.html") && old && !(await fileExists(fetchFn, token, branch, `${dir}/notebook.html`))) {
+      if (await fileExists(fetchFn, token, branch, `${dir}/notes.json`)) {
+        throw new UserError(`${ONE_SOURCE} Truyện này đã có highlight từ trang đọc EPUB.`, 409);
+      }
     }
 
     // Sửa: giữ ngày thêm sách cũ (để nút "Mới thêm" không đẩy cuốn vừa sửa lên đầu)
@@ -383,6 +412,14 @@ export async function handleSave(request, env, fetchFn = fetch) {
       // Truyện không có notebook trên GitHub: tên + tác giả gõ tay nằm trong review.md
       const kindle = type === "phim" || notebookOnGithub;
       reviewFile.content = makeReviewMd(mergeReview(body.review, old?.meta), todayVN(), old?.added ?? undefined, { kindle });
+    }
+
+    // notes.json từ EPUB: tên + tác giả theo review (gõ ở trang Thêm/Sửa, hoặc review.md cũ) nếu có
+    if (epubNotes) {
+      const merged = mergeReview(body.review ?? {}, old?.meta);
+      if (merged.title) epubNotes.title = String(merged.title).trim();
+      if (merged.author != null) epubNotes.author = String(merged.author).trim();
+      files.push({ path: `${dir}/notes.json`, content: JSON.stringify(epubNotes, null, 2), encoding: "utf-8" });
     }
 
     // Lý do drop để trống: xóa drop.md cũ (nếu có)

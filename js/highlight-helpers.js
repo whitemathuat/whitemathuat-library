@@ -79,6 +79,7 @@ export function overlaps(a, b) {
 //   { type: "add", item }            tô câu mới (bỏ các câu cũ chồng lên nó: câu mới đã gộp chúng lại)
 //   { type: "note", id, note }       sửa ghi chú ("" = xóa ghi chú, vẫn giữ tô)
 //   { type: "remove", id }           bỏ tô
+//   { type: "restore", items }       hiện lại câu cũ từ thư viện (chỉ khi danh sách đang trống)
 // now = giờ máy chủ (ghi vào at / noteAt). Thay đổi sai -> null.
 export function applyChange(list, change, now = Date.now()) {
   if (!change || typeof change !== "object") return null;
@@ -101,6 +102,12 @@ export function applyChange(list, change, now = Date.now()) {
     });
   }
   if (change.type === "remove") return list.filter((h) => h.id !== change.id);
+  // { type: "restore", items }: hiện lại các câu đã chép vào thư viện khi EPUB được tải lên kệ lần nữa
+  // (DECISIONS 29 bước 3). Chỉ khi kho đang trống, để không bao giờ đè lên câu mới tô.
+  if (change.type === "restore") {
+    if (!Array.isArray(change.items)) return null;
+    return list.length ? list : cleanList(change.items, now);
+  }
   return null;
 }
 

@@ -11,8 +11,7 @@ Short status page: rewrite it, do not append a diary. Verification details go in
   - Truyện + phim (22–26): library filter + loan/ticket cards, status/dates/drop, phim page, add/edit page for both.
   - "Đang đọc" EPUB listening, Steps A–C (20, 21, 23, 27): shelf, reader, Azure voice player, locked screen, position on all devices.
   - EPUB files in Cloudflare R2 + "Dung lượng" panel (28).
-  - EPUB highlight → library (29), Step 1 (30): truyện without a Kindle file.
-  - **Step 2 DONE (31): highlight + notes on the EPUB reader**, saved in KV `hl:<slug>` (browser only without KV). Checked by machine (helpers, fake KV server, offline queue) + headless Edge desktop and 375 px with a test EPUB (select → Tô / Ghi chú, tap highlight = card without playback, normal tap still tries to play, list jump across chapters, no-KV fallback). Not tested: real phone touch selection (Android/iPhone system menu), the real Cloudflare KV.
+  - **EPUB highlight → library (29) ALL 3 STEPS DONE**: 1 truyện without Kindle (30), 2 highlight + notes on the reader in KV (31), 3 "Thêm vào thư viện" / "Cập nhật thư viện (n mới)" / "Drop" + delete-from-shelf confirms (32). Step 3 checked by machine (fake GitHub/KV) + headless Edge desktop and 375 px with a stub server. Not tested: real GitHub commit + Action build of an EPUB book, real KV, real phones.
 
 ## User must do (Claude guides step by step, never keys in chat)
 1. Azure Speech key (free F0) → Cloudflare secrets `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` (Production AND Preview).
@@ -21,12 +20,11 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 4. Then a new dev deployment (push) and try on the dev preview.
 
 ## Next steps
-1. **Next chat: DECISIONS 29 Step 3**: Thêm vào thư viện / Cập nhật thư viện (n mới) / Drop from the "Sổ ghi chú" card, delete-from-shelf confirms (also remove KV `hl:<slug>`). Read DECISIONS 29, 31 + mockups 2–3 in `docs/design-epub-highlight/` first.
-2. User tries Step 2 on the dev preview (needs KV binding, below): select words → Tô / Ghi chú, tap a highlight, open on another device.
-3. User tries on the dev preview: "+ Thêm" → Truyện without a Kindle file (type title + author, cover) → library card "chưa có highlight", book page; edit it; add a Phim; set a truyện to Drop and back; delete a test book.
-4. Real phones (not testable by machine): listening with the screen locked on Android Chrome + iPhone Safari, lock-screen buttons, "Nghe tiếp" across devices. Known limits: iPhone usually no chapter buttons on the lock screen, may stop if Safari is closed; Android battery saver; seek bar is an estimate.
-5. "Đang đọc" Step D: Google Cloud TTS backup, usage counting (stop at 90%), 1 USD budget alert, usage table on Cài đặt.
-6. `/len-mang` when the user wants.
+1. User tries DECISIONS 29 on the dev preview (needs KV binding, above), on the shelf book: select words → Tô / Ghi chú → "Thêm vào thư viện" (check prefilled add page, save, wait 1–2 min, book page Annotation shows "đoạn N") → tô one more → "Cập nhật thư viện (1 mới)" → "Drop" (prefilled) → "Xóa khỏi kệ" (read the confirm) → upload the same EPUB again (same folder name): old highlights come back.
+2. User tries on the dev preview: "+ Thêm" → Truyện without a Kindle file (type title + author, cover) → library card "chưa có highlight", book page; edit it; add a Phim; set a truyện to Drop and back; delete a test book.
+3. Real phones (not testable by machine): listening with the screen locked on Android Chrome + iPhone Safari, lock-screen buttons, "Nghe tiếp" across devices. Known limits: iPhone usually no chapter buttons on the lock screen, may stop if Safari is closed; Android battery saver; seek bar is an estimate.
+4. "Đang đọc" Step D: Google Cloud TTS backup, usage counting (stop at 90%), 1 USD budget alert, usage table on Cài đặt.
+5. `/len-mang` when the user wants.
 
 ## Things to remember
 - Website saves land on `main` directly: `git pull origin main` into `dev` at the start of a session.
