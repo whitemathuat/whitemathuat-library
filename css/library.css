@@ -1,6 +1,6 @@
 /* Trang thư viện, kiểu 2a: tiêu đề to trên nền trời, bên dưới là lưới thẻ giấy,
    mỗi thẻ một cuốn sách (bìa, điểm, tên, tác giả, số highlight/ghi chú/chương).
-   Các kệ "sắp có" (Phim, Anime...) hiện mờ, chưa bấm được. Màu lấy từ theme.css. */
+   Kệ "sắp có" (Phim) hiện mờ, chưa bấm được. Màu lấy từ theme.css. */
 
 .library { max-width: 1180px; margin: 0 auto; padding: 30px 24px 20px; }
 

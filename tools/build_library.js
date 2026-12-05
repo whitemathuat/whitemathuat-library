@@ -2,7 +2,7 @@
 // Mỗi cuốn sách một thẻ giấy (bìa, điểm, tên, tác giả, số liệu), xếp sẵn theo "Mới thêm".
 // Mỗi thẻ ghi số thứ tự của nó ở cả 2 kiểu xếp (data-new, data-az); nút "Mới thêm" / "A → Z"
 // trên trang (js/library-sort.js) chỉ việc xếp lại theo số đó.
-// Sau đó là các kệ "sắp có" (Phim, Anime, Manga, Game), chưa bấm được.
+// Sau đó là kệ "sắp có" Phim, chưa bấm được (dự án chỉ làm truyện và phim).
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT_DIR, readText, writeText, fillTemplate, escape } from "./utils.js";
@@ -10,7 +10,7 @@ import { readBooks, sortNewest, sortByTitle } from "./books.js";
 import { renderNav, renderFooter, renderRating } from "./layout.js";
 
 const BOOKS_DIR = path.join(ROOT_DIR, "books");
-const SOON_SHELVES = ["Phim", "Anime", "Manga", "Game"];
+const SOON_SHELVES = ["Phim"];
 
 function renderBookCard(book, order) {
   return `<a class="card" data-new="${order.new}" data-az="${order.az}" href="../novels/${book.slug}/index.html">

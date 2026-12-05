@@ -21,7 +21,10 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 - "Cài đặt" page (on `dev`, DECISIONS 19): gear icon in the top menu of every page; switch "Hiện vị trí highlight" saved to `settings.json` on GitHub, shared by all devices (other devices after 1–2 min, this one at once). Replaces the "Ẩn vị trí" button of DECISIONS 18. Checked by machine (desktop + 375 px, fake save); a real save on the dev preview not yet tried.
 - Kindle Bookmarks (on `dev`): bookmark lines (no text) are skipped; before, they stole the next heading and broke highlight+note pairs (Giam Cầm Trong Đêm Dài re-parsed: 137 pairs, 0 loose notes).
 
+- Scope (2026-12-05): the project covers only truyện + phim; Anime/Manga/Game shelves removed from the library page. Mockups of 4 ways to split Truyện / Phim shown to the user (A filter tabs, B two shelves, C two rooms, D by status); waiting for their choice.
+
 ## Next steps
+0. User picks how to split Truyện / Phim; then plan + build it.
 1. User tries adding (3a+3b), editing (3c) and deleting (DECISIONS 15) a book on the dev preview, the sort buttons and the "Cài đặt" page (switch off, then open a book on another device after 1–2 min) (real phone: two-finger zoom was not tested by machine; a real save of an edit and a real delete were not tested; delete a test book, e.g. add one first).
 2. `/len-mang` when the user wants.
 
