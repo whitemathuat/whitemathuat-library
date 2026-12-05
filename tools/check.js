@@ -14,6 +14,7 @@
 // 10. Trang sách: đọc cài đặt "Hiện vị trí highlight", mỗi ghi chú có dòng vị trí (tools/check_location.js).
 // 11. Trang Cài đặt + settings.json + chức năng "Lưu cài đặt" (functions/api/save-settings.js) (tools/check_settings.js).
 // 12. Trang Đang đọc: đọc EPUB, kệ sách, gửi/lưu/xóa sách trên máy chủ (tools/check_dang_doc.js).
+// 13. Trang từng truyện: đầu trang chung, ngày đọc, drop ("Vì sao drop"), thoát ký tự (tools/check_detail.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -30,6 +31,7 @@ import { checkLibrary } from "./check_library.js";
 import { checkLocation } from "./check_location.js";
 import { checkSettings } from "./check_settings.js";
 import { checkDangDoc } from "./check_dang_doc.js";
+import { checkDetail } from "./check_detail.js";
 
 const errors = [];
 const MAX_COVER_KB = 300; // ảnh bìa nặng hơn mức này là chưa thu nhỏ
@@ -153,6 +155,7 @@ errors.push(...checkNotebook());
 errors.push(...checkHome());
 errors.push(...checkLibrary());
 errors.push(...checkLocation());
+errors.push(...checkDetail());
 errors.push(...(await checkSettings()));
 errors.push(...(await checkDangDoc()));
 

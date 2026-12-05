@@ -1,9 +1,11 @@
 // Tạo trang từng cuốn sách: templates/detail.html -> novels/<sách>/index.html
 // Trang có 2 tab: "Annotation" (ghi chú theo chương, từ notes.json) và "Thông tin" (từ review.md).
+// Đầu trang (tên, ngày đọc, điểm, nhãn DROP, 3 ô số) dựng bởi tools/detail_head.js, dùng chung với trang phim.
 import path from "node:path";
 import { ROOT_DIR, NOVELS_DIR, readText, writeText, fillTemplate, escape } from "./utils.js";
 import { readTruyen, parseReview } from "./books.js";
 import { renderNav, renderFooter, renderRating } from "./layout.js";
+import { renderDetailHead } from "./detail_head.js";
 
 // Mã của chương i (dùng cho link "Theo chương" nhảy tới chương đó)
 const chapterId = (i) => `chuong-${i + 1}`;
@@ -80,8 +82,21 @@ function renderReviewText(text) {
   return paragraphs.map((p) => `<p>${escape(p).replace(/\n/g, "<br>")}</p>`).join("\n");
 }
 
-// Tab "Thông tin": thẻ link đọc truyện + thẻ review
-function renderInfo(review) {
+// Thẻ "Vì sao drop" (chỉ khi drop): dòng nhỏ "dừng ở … · ngày drop" + lý do (file drop.md)
+function renderDropCard(book) {
+  const where = [book.stoppedAt && `dừng ở ${book.stoppedAt}`, book.dropDate].filter(Boolean).join(" · ");
+  const paragraphs = book.dropReason.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const reason = paragraphs.length
+    ? paragraphs.map((p) => `<p class="drop-reason">${escape(p).replace(/\n/g, "<br>")}</p>`).join("\n")
+    : '<p class="muted">Chưa ghi lý do.</p>';
+  const lines = ['<div class="info-card drop">', "  <h3>Vì sao drop</h3>"];
+  if (where) lines.push(`  <p class="muted drop-when">${escape(where)}</p>`);
+  lines.push(reason, "</div>");
+  return lines.join("\n");
+}
+
+// Tab "Thông tin": thẻ link đọc truyện (+ thẻ "Vì sao drop" nếu drop) + thẻ review
+function renderInfo(review, book) {
   const meta = review?.meta ?? { links: [] };
   const links = meta.links.length
     ? `<p class="links">${meta.links
@@ -89,12 +104,13 @@ function renderInfo(review) {
         .join("")}</p>`
     : '<p class="muted">Chưa có link.</p>';
   const noteText = meta.note_text ? `<p class="muted">${escape(meta.note_text)}</p>` : "";
+  const drop = book.status === "drop" ? `${renderDropCard(book)}\n` : "";
   return `<div class="info-card read">
   <h3>Đọc truyện</h3>
   ${links}
   ${noteText}
 </div>
-<div class="info-card review">
+${drop}<div class="info-card review">
   <h3>Đôi lời muốn lói</h3>
   ${renderRating(meta.rating ?? "")}
   ${renderReviewText(review?.text ?? "")}
@@ -102,26 +118,40 @@ function renderInfo(review) {
 </div>`;
 }
 
-export function buildDetail() {
+// Đầu trang truyện: bìa, 3 ô số (highlight · ghi chú · chương), 2 nút tab + nút "Sửa"
+function renderTruyenHead(book) {
+  const slug = escape(encodeURIComponent(book.slug)); // tên thư mục, cho link nút "Sửa"
+  return renderDetailHead(book, {
+    kicker: "sổ tay đọc",
+    cover: `<img src="cover.jpg" alt="Bìa ${escape(book.title)}">`,
+    stats: [[book.highlights, "highlight"], [book.notes, "ghi chú"], [book.chapters, "chương"]],
+    actions: `<div class="head-actions">
+      <div class="tabs"><button data-tab="tab-notes" class="active">Annotation</button><button data-tab="tab-info">Thông tin</button></div>
+      <a class="edit-book" href="../../books/add.html?sua=${slug}">Sửa</a>
+    </div>`,
+  });
+}
+
+// Cả trang của một truyện (bài kiểm tra cũng gọi hàm này với thư mục mẫu).
+// book: một mục của readTruyen(); review: parseReview() của thư mục sách.
+export function renderDetailPage(book, review) {
   const template = readText(path.join(ROOT_DIR, "templates", "detail.html"));
+  const sections = book.data.sections ?? [];
+  return fillTemplate(template, {
+    nav: renderNav("library", "../../"),
+    footer: renderFooter("../../"),
+    title: escape(book.title),
+    head: renderTruyenHead(book),
+    chapter_links: renderChapterLinks(sections),
+    chapters: renderChapters(sections),
+    info: renderInfo(review, book),
+  });
+}
+
+export function buildDetail() {
   for (const book of readTruyen()) {
     const bookDir = path.join(NOVELS_DIR, book.slug);
-    const sections = book.data.sections ?? [];
-    const html = fillTemplate(template, {
-      nav: renderNav("library", "../../"),
-      footer: renderFooter("../../"),
-      slug: escape(encodeURIComponent(book.slug)), // tên thư mục, cho link nút "Sửa"
-      title: escape(book.title),
-      author: escape(book.author),
-      rating: renderRating(book.rating),
-      highlight_count: book.highlights,
-      note_count: book.notes,
-      chapter_count: book.chapters,
-      chapter_links: renderChapterLinks(sections),
-      chapters: renderChapters(sections),
-      info: renderInfo(parseReview(bookDir)),
-    });
-    writeText(path.join(bookDir, "index.html"), html);
+    writeText(path.join(bookDir, "index.html"), renderDetailPage(book, parseReview(bookDir)));
     console.log(`Đã tạo novels/${book.slug}/index.html`);
   }
 }

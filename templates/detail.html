@@ -11,24 +11,7 @@
 <body>
 {nav}
 <main class="book">
-<section class="book-head">
-  <div class="book-cover"><img src="cover.jpg" alt="Bìa {title}"></div>
-  <div class="book-meta">
-    <p class="kicker">sổ tay đọc</p>
-    <h1>{title}</h1>
-    <p class="author">{author}</p>
-    {rating}
-    <ul class="stats">
-      <li><b>{highlight_count}</b><span>highlight</span></li>
-      <li><b>{note_count}</b><span>ghi chú</span></li>
-      <li><b>{chapter_count}</b><span>chương</span></li>
-    </ul>
-    <div class="head-actions">
-      <div class="tabs"><button data-tab="tab-notes" class="active">Annotation</button><button data-tab="tab-info">Thông tin</button></div>
-      <a class="edit-book" href="../../books/add.html?sua={slug}">Sửa</a>
-    </div>
-  </div>
-</section>
+{head}
 <section class="tab-panel reading" id="tab-notes">
   <aside class="chapters"><p class="label">Theo chương</p><nav>
 {chapter_links}

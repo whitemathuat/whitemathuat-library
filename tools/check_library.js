@@ -91,6 +91,7 @@ export function checkLibrary() {
   expect("ngày: khác năm", line("phim", "30/12/2025", "02/01/2026"), "xem 30/12/2025 – 02/01/2026");
   expect("ngày: chỉ có từ", line("phim", "02/12/2026", ""), "xem 02/12/2026");
   expect("ngày: không có", line("truyen", "", ""), "");
+  expect("ngày: đang đọc, chưa có ngày xong", dateLine({ type: "truyen", status: "dang-doc", from: "01/12/2026", to: "" }), "đọc từ 01/12/2026");
 
   // 3. Mỗi cuốn thật đều có ngày thêm sách đúng dạng trong review.md
   const books = readBooks();
@@ -142,7 +143,7 @@ export function checkLibrary() {
     expect("mẫu: thẻ truyện có số liệu + ngày + trạng thái", ["<b>2</b> highlight", "<b>1</b> ghi chú", "đọc 12/10 – 30/10/2026", 'class="status s-dang-doc">Đang đọc<'].every((x) => t.includes(x)), true);
     const p = card("phim-bo");
     expect("mẫu: thẻ phim là vé", p.startsWith('<a class="card ticket" data-type="phim"'), true);
-    expect("mẫu: thẻ phim có tên (đã thoát ký tự), đạo diễn, năm, tập, ngày xem", ["<h3>Mùa &lt;Hè&gt;</h3>", "Đạo diễn A", "năm <b>2024</b>", "<b>16</b> tập", "xem 02/12/2026", "Đang xem", "★ 9 / 10", 'alt="Poster Mùa &lt;Hè&gt;"'].every((x) => p.includes(x)), true);
+    expect("mẫu: thẻ phim có tên (đã thoát ký tự), đạo diễn, năm, tập, ngày xem", ["<h3>Mùa &lt;Hè&gt;</h3>", "Đạo diễn A", "năm <b>2024</b>", "<b>16</b> tập", "xem từ 02/12/2026", "Đang xem", "★ 9 / 10", 'alt="Poster Mùa &lt;Hè&gt;"'].every((x) => p.includes(x)), true);
     const d = card("phim-drop");
     expect("mẫu: thẻ drop", d.startsWith('<a class="card ticket drop" data-type="phim"'), true);
     expect("mẫu: thẻ drop có nhãn DROP + dừng ở", ['<span class="drop-label">DROP</span>', "dừng ở <b>phút 45</b>", "xem 21/11/2025 – 21/11/2026"].every((x) => d.includes(x)), true);

@@ -1,7 +1,7 @@
 /* Trang một cuốn sách, kiểu 2a: đầu trang (bìa đặt thẳng, tên, tác giả, điểm, số liệu, 2 nút tab)
    nằm trên nền trời; bên dưới là tờ giấy để đọc.
    Tab "Annotation": cột "Theo chương" bên trái + ghi chú từng chương bên phải.
-   Tab "Thông tin": thẻ "Đọc truyện" (link) + thẻ "Đôi lời muốn lói" (review). Màu lấy từ theme.css. */
+   Tab "Thông tin": thẻ "Đọc truyện" (link) + thẻ "Vì sao drop" (nếu drop) + thẻ "Đôi lời muốn lói" (review). Màu lấy từ theme.css. */
 
 .book { max-width: 1180px; margin: 0 auto; padding: 30px 24px 20px; }
 
@@ -14,6 +14,17 @@
 .book-meta .author { font: italic 500 22px var(--hand); color: var(--script); }
 .rating { font: 400 11px var(--mono); letter-spacing: 1px; }
 .rating.none { opacity: .75; }
+/* Dòng nhỏ "đọc 12/10 – 30/10/2026" dưới tác giả (không nhập ngày thì không có dòng này) */
+.facts { margin: 8px 0 4px; font: 400 13px var(--mono); letter-spacing: 1px; color: var(--title); }
+.facts + .rating { display: block; margin-top: 8px; }
+/* Điểm + nhãn trạng thái chung một dòng: "DROP · chương 12" (nền mực) hoặc "Đang đọc" (viền) */
+.rating-line { margin-top: 8px; }
+.mini-drop, .mini-status { display: inline-block; margin-right: 10px; padding: 2px 9px; border-radius: 99px;
+  font: 600 11px var(--mono); letter-spacing: 2px; text-transform: uppercase; }
+.mini-drop { background: var(--ink); color: var(--paper); }
+.mini-status { border: 1px solid var(--paper); color: var(--text); }
+/* Truyện drop: bìa gần như đen trắng */
+.head-dropped .book-cover img { filter: grayscale(.85); }
 .stats { display: flex; gap: 28px; margin: 16px 0 22px; list-style: none; font: 400 11px var(--mono); letter-spacing: 1px; text-transform: uppercase; }
 .stats b { display: block; font: 500 44px/1 var(--tall); letter-spacing: 0; }
 
@@ -54,7 +65,7 @@
   background: linear-gradient(transparent 12%, var(--highlight) 12%, var(--highlight) 92%, transparent 92%);
   -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 /* Ghi chú của mình: chữ nghiêng, nhỏ hơn, dòng riêng bên dưới */
-.my-note { margin-top: 8px; font: italic 500 15px/1.5 var(--hand); color: #4a5590; }
+.my-note { margin-top: 8px; font: italic 500 15px/1.5 var(--hand); color: var(--note-ink); }
 .loc { display: block; margin-top: 6px; font: 400 10px var(--mono); letter-spacing: 1px; color: var(--muted); }
 
 /* Tab Thông tin: 2 thẻ giấy */
@@ -66,6 +77,10 @@
 .links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 10px; }
 .btn { display: inline-flex; padding-bottom: 3px; border-bottom: 1px solid; font: 500 12px var(--mono); letter-spacing: 1.5px; color: var(--navy); }
 .muted { font: 400 12px var(--mono); color: var(--muted); }
+/* Thẻ "Vì sao drop" (truyện drop): cột phải, thẻ review xuống dưới nó */
+.info-card.drop ~ .review { grid-column: 2; }
+.info-card .drop-when { margin-bottom: 10px; }
+.drop-reason { font: italic 500 17px/1.6 var(--hand); color: var(--note-ink); }
 
 /* Điện thoại: mọi thứ xếp 1 cột, danh sách chương thành ô cuộn nhỏ ở trên */
 @media (max-width: 760px) {
@@ -78,6 +93,7 @@
   .stats { gap: 22px; justify-content: center; }
   .head-actions { justify-content: center; }
   .reading, .info { grid-template-columns: 1fr; }
+  .info-card.drop ~ .review { grid-column: auto; }
   .chapters { position: static; max-height: 220px; border-right: 0; border-bottom: 1px solid var(--line); }
   .notes { padding: 22px 18px; }
   .chapter h2 { font-size: 32px; }

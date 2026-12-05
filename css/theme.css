@@ -29,6 +29,7 @@
   --ticket-notch: #aeaad3;               /* khuyết tròn hai bên vé (gần màu nền trời) */
   --ticket-tear: rgba(29, 42, 92, .3);   /* đường xé nét đứt trên vé */
   --chip-line: rgba(255, 255, 255, .6);  /* viền nút lọc trên nền trời */
+  --note-ink: #4a5590;                   /* chữ nghiêng lời của mình (ghi chú, lý do drop) */
   /* Lời báo trên trang Thêm sách */
   --error: #a8325e;
   --ok: #2f6b4f;

@@ -149,12 +149,14 @@ export function statusLabel(item) {
 }
 
 // Dòng ngày: "đọc 12/10 – 30/10/2026" (phim: "xem …"). Cùng năm thì ngày đầu bỏ năm.
-// Chỉ có "from" thì hiện một ngày; không có ngày nào thì trả về "".
+// Chỉ có "from" thì hiện một ngày; đang đọc/xem mà chưa có "to" thì "đọc từ 01/12/2026".
+// Không có ngày nào thì trả về "".
 export function dateLine(item) {
   const verb = item.type === "phim" ? "xem" : "đọc";
-  const from = item.from.trim();
-  const to = item.to.trim();
+  const from = (item.from ?? "").trim();
+  const to = (item.to ?? "").trim();
   if (!from && !to) return "";
+  if (from && !to && item.status === "dang-doc") return `${verb} từ ${from}`;
   if (!from || !to) return `${verb} ${from || to}`;
   const year = /\/(\d{4})$/;
   const sameYear = year.test(from) && from.match(year)[1] === to.match(year)?.[1];
