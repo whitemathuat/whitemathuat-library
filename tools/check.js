@@ -13,6 +13,7 @@
 // 9. Trang thư viện: nút "Mới thêm" / "A → Z" xếp đúng, mỗi sách có ngày thêm (tools/check_library.js).
 // 10. Trang sách: đọc cài đặt "Hiện vị trí highlight", mỗi ghi chú có dòng vị trí (tools/check_location.js).
 // 11. Trang Cài đặt + settings.json + chức năng "Lưu cài đặt" (functions/api/save-settings.js) (tools/check_settings.js).
+// 12. Trang Đang đọc: đọc EPUB, kệ sách, gửi/lưu/xóa sách trên máy chủ (tools/check_dang_doc.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -27,6 +28,7 @@ import { checkHome } from "./check_home.js";
 import { checkLibrary } from "./check_library.js";
 import { checkLocation } from "./check_location.js";
 import { checkSettings } from "./check_settings.js";
+import { checkDangDoc } from "./check_dang_doc.js";
 
 const errors = [];
 const MAX_COVER_KB = 300; // ảnh bìa nặng hơn mức này là chưa thu nhỏ
@@ -103,7 +105,7 @@ function checkFileLinks(file, links) {
 
 // Bước 3a: link trong các trang HTML đã tạo.
 function checkPages() {
-  const pages = [path.join(ROOT_DIR, "index.html"), path.join(ROOT_DIR, "books", "index.html"), path.join(ROOT_DIR, "books", "add.html"), path.join(ROOT_DIR, "settings", "index.html")];
+  const pages = [path.join(ROOT_DIR, "index.html"), path.join(ROOT_DIR, "books", "index.html"), path.join(ROOT_DIR, "books", "add.html"), path.join(ROOT_DIR, "settings", "index.html"), path.join(ROOT_DIR, "dang-doc", "index.html"), path.join(ROOT_DIR, "dang-doc", "doc.html")];
   for (const book of listDirs(NOVELS_DIR)) {
     const page = path.join(NOVELS_DIR, book, "index.html");
     if (fs.existsSync(page)) pages.push(page);
@@ -149,6 +151,7 @@ errors.push(...checkHome());
 errors.push(...checkLibrary());
 errors.push(...checkLocation());
 errors.push(...(await checkSettings()));
+errors.push(...(await checkDangDoc()));
 
 if (errors.length) {
   console.log(`CÓ ${errors.length} LỖI:`);

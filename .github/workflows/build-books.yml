@@ -1,5 +1,5 @@
 # Máy dựng tự động trên GitHub.
-# Khi có sách mới/sửa sách trong novels/ (ví dụ lưu từ trang web), GitHub tự:
+# Khi có sách mới/sửa sách trong novels/ hoặc dang-doc/ (ví dụ lưu từ trang web), GitHub tự:
 #   đọc notebook (npm run parse) -> dựng lại trang + kiểm tra (npm run check)
 #   -> nếu mọi thứ ổn thì lưu các trang mới vào lại kho -> Cloudflare đưa lên mạng.
 # Kiểm tra lỗi thì KHÔNG lưu gì (trang cũ vẫn chạy), xem lỗi ở tab Actions trên GitHub.
@@ -8,7 +8,7 @@ name: Build book pages
 on:
   push:
     branches: [main, dev]
-    paths: ["novels/**"]
+    paths: ["novels/**", "dang-doc/**"] # sách (Thư viện) và sách nghe (Đang đọc)
   workflow_dispatch: # cho phép bấm chạy tay trên GitHub
 
 permissions:

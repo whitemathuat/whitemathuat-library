@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đang đọc - white đọc gây</title>
+<link rel="icon" type="image/png" href="../assets/icon.png">
+<link rel="stylesheet" href="../css/theme.css">
+<link rel="stylesheet" href="../css/dang-doc.css">
+</head>
+<body>
+{nav}
+<main class="shelf">
+<header class="page-head">
+  <h1>đang đọc.</h1>
+  <p class="script">sách để nghe, từng chương một.</p>
+  <div class="head-row">
+    <p class="count">Trên kệ · {book_count} cuốn</p>
+    <!-- Nút chỉ hiện khi trang chạy online (js/dang-doc-upload.js bỏ "hidden") -->
+    <button class="upload-toggle" type="button" id="upload-toggle" aria-expanded="false" aria-controls="upload" hidden>↑ Tải EPUB</button>
+  </div>
+</header>
+
+<!-- Khung tải EPUB: chọn file + ngôn ngữ, xem trước, rồi lưu lên kệ -->
+<form class="paper upload" id="upload" hidden>
+  <label class="pick">
+    <input type="file" id="epub-file" accept=".epub,application/epub+zip">
+    <span id="epub-name">Chọn file .epub từ máy</span>
+  </label>
+  <div class="upload-preview" id="upload-preview" hidden>
+    <span class="preview-cover" id="preview-cover"></span>
+    <span class="preview-text"><b id="preview-title"></b><span id="preview-author"></span><span id="preview-chapters"></span></span>
+  </div>
+  <label class="field" for="epub-lang">Ngôn ngữ của sách</label>
+  <select id="epub-lang">
+    <option value="vi">Tiếng Việt</option>
+    <option value="en">Tiếng Anh</option>
+    <option value="zh">Tiếng Trung</option>
+  </select>
+  <p class="hint">Tối đa 25 MB · kệ tự cập nhật sau 1–2 phút.</p>
+  <button class="save" type="submit" id="epub-save" disabled>Lưu lên kệ</button>
+  <p class="message" id="message" role="status"></p>
+</form>
+
+<div class="shelf-grid">
+{cards}
+</div>
+</main>
+{footer}
+<script type="application/json" id="shelf-books">{books_json}</script>
+<script type="module" src="../js/dang-doc-upload.js"></script>
+</body>
+</html>

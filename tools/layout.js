@@ -14,7 +14,7 @@ export const icons = {
 };
 
 // Menu trên cùng. active = "home" | "library" | "settings" | "" (mục đang chọn được gạch chân).
-// "Đang đọc" và "Yêu thích" chưa có trang nên hiện mờ.
+// active = "reading" cho trang Đang đọc. "Yêu thích" chưa có trang nên hiện mờ.
 // Bánh răng (trang Cài đặt) đi chung một khối với "Yêu thích" để lá vẫn nằm giữa menu.
 export function renderNav(active, prefix) {
   const on = (name) => (active === name ? ' class="on"' : "");
@@ -23,7 +23,7 @@ export function renderNav(active, prefix) {
   <a href="${prefix}index.html"${on("home")}>Trang chủ</a>
   <a href="${prefix}books/index.html"${on("library")}>Thư viện</a>
   <a class="logo" href="${prefix}index.html" aria-label="white đọc gây">${icons.leaf}</a>
-  <span class="soon" title="Sắp có">Đang đọc</span>
+  <a href="${prefix}dang-doc/index.html"${on("reading")}>Đang đọc</a>
   <span class="nav-end"><span class="soon" title="Sắp có">Yêu thích</span><a class="${gearClass}" href="${prefix}settings/index.html" aria-label="Cài đặt" title="Cài đặt">${icons.gear}</a></span>
 </header>`;
 }

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đang đọc - white đọc gây</title>
+<link rel="icon" type="image/png" href="../assets/icon.png">
+<link rel="stylesheet" href="../css/theme.css">
+<link rel="stylesheet" href="../css/dang-doc.css">
+</head>
+<body>
+{nav}
+<main class="reader">
+<!-- Hiện khi trang chưa chạy được (mở file trên máy): js/dang-doc-reader.js sẽ ẩn dòng này -->
+<p class="paper offline" id="offline">Trang đọc chỉ mở được trên trang web online (whitemathuat-library.pages.dev).</p>
+
+<div class="reader-layout" id="reader" hidden>
+  <aside class="reader-side">
+    <a class="back" href="index.html">← Kệ đang đọc</a>
+    <div class="book-head">
+      <span class="book-cover" id="book-cover"></span>
+      <div>
+        <h1 id="book-title"></h1>
+        <p class="book-meta" id="book-meta"></p>
+      </div>
+    </div>
+    <!-- Mục lục: trên điện thoại gập lại, bấm để mở -->
+    <details class="paper toc" id="toc">
+      <summary>Mục lục · <span id="chapter-count">0</span> chương</summary>
+      <ol id="chapter-list"></ol>
+    </details>
+    <button class="remove" type="button" id="remove" hidden>Xóa khỏi kệ</button>
+    <div class="paper confirm" id="confirm" hidden>
+      <p id="confirm-text"></p>
+      <div class="confirm-buttons">
+        <button type="button" class="danger" id="confirm-yes">Xóa hẳn</button>
+        <button type="button" id="confirm-no">Thôi</button>
+      </div>
+    </div>
+  </aside>
+
+  <article class="paper chapter" id="chapter" aria-live="polite">
+    <p class="chapter-num" id="chapter-num"></p>
+    <h2 id="chapter-title"></h2>
+    <!-- Chữ của chương: mỗi đoạn một <p class="para" data-i="số thứ tự"> (bước B sẽ đọc to + tô sáng từng đoạn) -->
+    <div class="chapter-text" id="chapter-text"></div>
+    <nav class="chapter-nav" aria-label="Chuyển chương">
+      <button type="button" id="prev">‹ Chương trước</button>
+      <button type="button" id="next">Chương sau ›</button>
+    </nav>
+  </article>
+</div>
+<p class="message" id="message" role="status"></p>
+</main>
+{footer}
+<script type="application/json" id="shelf-books">{books_json}</script>
+<script type="module" src="../js/dang-doc-reader.js"></script>
+</body>
+</html>

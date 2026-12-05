@@ -41,25 +41,35 @@ export function branchForHost(host) {
   return null;
 }
 
-// Gọi GitHub. Trả về dữ liệu JSON, hoặc báo lỗi dễ hiểu.
-export async function github(fetchFn, token, method, apiPath, body) {
-  const res = await fetchFn(`https://api.github.com/repos/${REPO}${apiPath}`, {
+// Gửi một yêu cầu tới GitHub, trả về câu trả lời thô (Response).
+// rawBody = chữ JSON đã sẵn, hoặc dòng dữ liệu chảy thẳng (file EPUB lớn: functions/api/upload-epub.js).
+export function githubFetch(fetchFn, token, method, apiPath, rawBody) {
+  return fetchFn(`https://api.github.com/repos/${REPO}${apiPath}`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: "application/vnd.github+json",
       "User-Agent": "reading-library-site",
-      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(rawBody ? { "Content-Type": "application/json" } : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: rawBody,
+    ...(rawBody && typeof rawBody !== "string" ? { duplex: "half" } : {}), // dữ liệu chảy thẳng
   });
+}
+
+// Mã lỗi của GitHub -> lỗi dễ hiểu.
+export function githubError(status) {
+  const hint = status === 401 || status === 403 ? " (chìa khóa GitHub sai, hết hạn hoặc thiếu quyền)" : "";
+  const err = new UserError(`GitHub trả lỗi ${status}${hint}`, 502);
+  err.githubStatus = status;
+  return err;
+}
+
+// Gọi GitHub. Trả về dữ liệu JSON, hoặc báo lỗi dễ hiểu.
+export async function github(fetchFn, token, method, apiPath, body) {
+  const res = await githubFetch(fetchFn, token, method, apiPath, body ? JSON.stringify(body) : undefined);
   if (res.status === 404 && method === "GET") return null; // không có (file chưa tồn tại...)
-  if (!res.ok) {
-    const hint = res.status === 401 || res.status === 403 ? " (chìa khóa GitHub sai, hết hạn hoặc thiếu quyền)" : "";
-    const err = new UserError(`GitHub trả lỗi ${res.status}${hint}`, 502);
-    err.githubStatus = res.status;
-    throw err;
-  }
+  if (!res.ok) throw githubError(res.status);
   return res.status === 204 ? {} : res.json();
 }
 
@@ -100,7 +110,7 @@ export function makeReviewMd(review, date, added = date) {
 }
 
 // Tên thư mục sách phải đúng luật (chặn cả kiểu "../functions").
-function checkSlug(body) {
+export function checkSlug(body) {
   if (!body || typeof body !== "object") throw new UserError("Dữ liệu gửi lên không đúng dạng");
   const slug = String(body.slug ?? "");
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 60) {
@@ -159,7 +169,7 @@ export async function readAdded(fetchFn, token, branch, dir) {
 }
 
 // Liệt kê mọi file trong một thư mục trên GitHub (kể cả thư mục con). Không có thư mục -> [].
-async function listFiles(fetchFn, token, branch, dir) {
+export async function listFiles(fetchFn, token, branch, dir) {
   const items = await github(fetchFn, token, "GET", `/contents/${dir}?ref=${branch}`);
   if (!Array.isArray(items)) return [];
   const paths = [];
@@ -170,7 +180,8 @@ async function listFiles(fetchFn, token, branch, dir) {
   return paths;
 }
 
-// Ghi các file lên nhánh thành một lần lưu. File có delete: true thì bị xóa. Nếu đúng lúc đó nhánh vừa đổi, thử lại một lần.
+// Ghi các file lên nhánh thành một lần lưu. File có delete: true thì bị xóa;
+// file có sha = dùng lại dữ liệu đã gửi lên GitHub từ trước (file EPUB lớn, functions/api/upload-epub.js). Nếu đúng lúc đó nhánh vừa đổi, thử lại một lần.
 export async function commitFiles(fetchFn, token, branch, message, files) {
   for (let attempt = 1; ; attempt++) {
     const ref = await github(fetchFn, token, "GET", `/git/ref/heads/${branch}`);
@@ -182,6 +193,10 @@ export async function commitFiles(fetchFn, token, branch, message, files) {
     for (const f of files) {
       if (f.delete) {
         tree.push({ path: f.path, mode: "100644", type: "blob", sha: null }); // sha null = xóa file này
+        continue;
+      }
+      if (f.sha) {
+        tree.push({ path: f.path, mode: "100644", type: "blob", sha: f.sha });
         continue;
       }
       const blob = await github(fetchFn, token, "POST", "/git/blobs", { content: f.content, encoding: f.encoding });
@@ -209,12 +224,16 @@ export async function commitFiles(fetchFn, token, branch, message, files) {
 
 // Đọc dữ liệu gửi lên. Chống trang lạ gửi lệnh lưu thay bạn: phải gửi JSON, và (nếu có) từ chính trang này.
 // Dùng chung với functions/api/save-settings.js.
-export async function readJsonBody(request, url) {
+export function checkJsonRequest(request, url) {
   const origin = request.headers.get("Origin");
   if (origin && origin !== url.origin) throw new UserError("Yêu cầu đến từ trang khác", 403);
   if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) {
     throw new UserError("Dữ liệu phải gửi dạng JSON", 415);
   }
+}
+
+export async function readJsonBody(request, url) {
+  checkJsonRequest(request, url);
   try {
     return await request.json();
   } catch {
