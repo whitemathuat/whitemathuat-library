@@ -13,8 +13,10 @@ import { readShelf, SHELF_DIR } from "./build_dang_doc.js";
 import { openEpub, resolvePath, guessLang } from "../js/epub-book.js";
 import { htmlToParagraphs, decodeEntities } from "../js/epub-text.js";
 import * as helpers from "../js/dang-doc-helpers.js";
-import { handleUpload, MAX_EPUB_BYTES, MAX_BODY_BYTES, BODY_START } from "../functions/api/upload-epub.js";
+import { handleUpload, MAX_EPUB_BYTES, EPUB_TYPE } from "../functions/api/upload-epub.js";
 import { handleReading, LANGS } from "../functions/api/save-reading.js";
+import { handleEpub } from "../functions/api/epub.js";
+import { epubKey, removeQuestion } from "../js/storage-helpers.js";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"); // đầu một ảnh PNG (đủ để thử)
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
@@ -100,10 +102,14 @@ function checkHelpers(errors) {
   expect("chương âm", helpers.clampChapter(-1, 3), 0);
   expect("bỏ tiêu đề lặp", helpers.chapterView("Ngõ  nhỏ", [{ text: "ngõ nhỏ", heading: true }, { text: "A", heading: false }]), [{ text: "A", heading: false }]);
   expect("giữ tiêu đề khác", helpers.chapterView("Một", [{ text: "Hai", heading: true }]).length, 1);
-  expect("base64 từ data URL", helpers.base64FromDataUrl("data:application/epub+zip;base64,UEsDB"), "UEsDB");
+  expect("base64 từ data URL", helpers.base64FromDataUrl("data:image/jpeg;base64,/9j/"), "/9j/");
   expect("giới hạn 25 MB giống máy chủ", helpers.MAX_EPUB_BYTES, MAX_EPUB_BYTES);
   expect("ngôn ngữ giống máy chủ", Object.keys(helpers.LANG_LABELS), LANGS);
-  expect("đầu dữ liệu gửi lên giống máy chủ", BODY_START.startsWith(helpers.UPLOAD_HEAD), true);
+  expect("địa chỉ sách trong R2", helpers.epubUrl({ slug: "mua-mua", storage: "r2" }), "../api/epub?sach=mua-mua");
+  expect("địa chỉ sách cũ trên GitHub", helpers.epubUrl({ slug: "mua-mua", storage: "github" }), "mua-mua/book.epub");
+  expect("địa chỉ gửi file", helpers.uploadUrl("mua-mua"), "../api/upload-epub?sach=mua-mua");
+  expect("hỏi xóa sách R2", removeQuestion({ title: "A", size: 934565, storage: "r2" }), "Xóa hẳn “A” (0,9 MB) khỏi kệ? Mất cả file EPUB.");
+  expect("hỏi xóa sách GitHub nói rõ kho không nhẹ đi", removeQuestion({ title: "A", size: 0, storage: "github" }).endsWith("kho không nhẹ đi."), true);
 }
 
 // ---------- 3. Trang đã tạo + sách trên kệ ----------
@@ -153,7 +159,10 @@ function checkPagesAndShelf(errors) {
     if (!LANGS.includes(info.lang)) errors.push(`Kệ Đang đọc: '${slug}' ngôn ngữ lạ (${info.lang})`);
     if (!/^\d{2}\/\d{2}\/\d{4}$/.test(info.added ?? "")) errors.push(`Kệ Đang đọc: '${slug}' thiếu ngày thêm`);
     const epub = path.join(dir, "book.epub");
-    if (!fs.existsSync(epub)) errors.push(`Kệ Đang đọc: '${slug}' thiếu book.epub`);
+    if (info.storage === "r2") {
+      // File nằm trong kho R2 (không kiểm tra được từ máy này), chỉ cần biết cỡ file
+      if (!(info.size > 0)) errors.push(`Kệ Đang đọc: '${slug}' (R2) thiếu cỡ file (size)`);
+    } else if (!fs.existsSync(epub)) errors.push(`Kệ Đang đọc: '${slug}' thiếu book.epub`);
     else if (fs.statSync(epub).size > MAX_EPUB_BYTES) errors.push(`Kệ Đang đọc: '${slug}/book.epub' nặng hơn 25 MB`);
     if (info.cover) {
       const cover = path.join(dir, info.cover);
@@ -203,48 +212,92 @@ async function call(handler, endpoint, body, { base = MAIN, env = { GITHUB_TOKEN
   return { status: res.status, data: await res.json(), calls: github.calls };
 }
 
+// Kho R2 giả (giống Cloudflare R2 vừa đủ để thử): key -> dữ liệu (hoặc { length } để giả file to)
+export function fakeR2(files = {}) {
+  const store = new Map(Object.entries(files));
+  return {
+    store,
+    async put(key, stream) {
+      store.set(key, new Uint8Array(await new Response(stream).arrayBuffer()));
+    },
+    head: async (key) => (store.has(key) ? { size: store.get(key).length } : null),
+    get: async (key) => (store.has(key) ? { body: store.get(key), size: store.get(key).length } : null),
+    delete: async (key) => void store.delete(key),
+    async list({ prefix = "", cursor, limit = 1000 } = {}) {
+      const all = [...store].filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, size: v.length }));
+      const from = Number(cursor ?? 0);
+      const truncated = from + limit < all.length;
+      return { objects: all.slice(from, from + limit), truncated, cursor: truncated ? String(from + limit) : undefined };
+    },
+  };
+}
+
+// Gửi file EPUB (thân = nguyên file) tới /api/upload-epub?sach=<slug>
+async function uploadCall(slug, bytes, { base = MAIN, env, headers = {}, method = "POST", github = fakeGithub() } = {}) {
+  const request = new Request(`${base}upload-epub?sach=${slug}`, {
+    method,
+    headers: { "Content-Type": EPUB_TYPE, "Content-Length": String(bytes.length), ...headers },
+    body: method === "POST" ? bytes : undefined,
+  });
+  const res = await handleUpload(request, env, github.fetchFn);
+  return { status: res.status, data: await res.json(), calls: github.calls };
+}
+
 async function checkServer(errors) {
   const expect = (name, got, want) => {
     if (got !== want) errors.push(`Máy chủ Đang đọc, "${name}": ra ${got}, cần ${want}`);
   };
-  const epubBase64 = makeEpub({ title: "A", author: "B", chapters: CHAPTERS.slice(0, 1) }).toString("base64");
-  const goodBody = `${helpers.UPLOAD_HEAD}${epubBase64}${helpers.UPLOAD_TAIL}`;
-  const upload = (body, opts) => call(handleUpload, "upload-epub", body, opts);
+  const epub = new Uint8Array(makeEpub({ title: "A", author: "B", chapters: CHAPTERS.slice(0, 1) }));
+  const envWith = (r2) => ({ GITHUB_TOKEN: "token-thu", SACH_EPUB: r2 });
 
   // Gửi file: các trường hợp phải bị chặn
   const badUploads = [
-    ["thiếu chìa khóa GitHub", goodBody, { env: {} }, 503],
-    ["địa chỉ lạ", goodBody, { base: "http://localhost/api/" }, 403],
-    ["trang khác gửi thay", goodBody, { headers: { Origin: "https://trang-la.com" } }, 403],
-    ["không phải JSON", goodBody, { headers: { "Content-Type": "text/plain" } }, 415],
-    ["cách gọi GET", goodBody, { method: "GET" }, 405],
-    ["quá 25 MB", goodBody, { headers: { "Content-Length": String(MAX_BODY_BYTES + 1) } }, 413],
-    ["không phải zip", `${helpers.UPLOAD_HEAD}${Buffer.from("xin chao").toString("base64")}${helpers.UPLOAD_TAIL}`, {}, 400],
-    ["dữ liệu lạ", '{"encoding":"utf-8","content":"x"}', {}, 400],
+    ["thiếu chìa khóa GitHub", "mua-mua", epub, { env: { SACH_EPUB: fakeR2() } }, 503],
+    ["chưa gắn kho R2", "mua-mua", epub, { env: { GITHUB_TOKEN: "t" } }, 503],
+    ["địa chỉ lạ", "mua-mua", epub, { base: "http://localhost/api/" }, 403],
+    ["trang khác gửi thay", "mua-mua", epub, { headers: { Origin: "https://trang-la.com" } }, 403],
+    ["không phải kiểu EPUB", "mua-mua", epub, { headers: { "Content-Type": "text/plain" } }, 415],
+    ["cách gọi GET", "mua-mua", epub, { method: "GET" }, 405],
+    ["tên thư mục kiểu ../", "..%2Ffunctions", epub, {}, 400],
+    ["quá 25 MB", "mua-mua", epub, { headers: { "Content-Length": String(MAX_EPUB_BYTES + 1) } }, 413],
+    ["không phải zip", "mua-mua", new TextEncoder().encode("xin chao"), {}, 400],
+    ["trùng sách đã có", "mua-mua", epub, { github: fakeGithub(["mua-mua"]) }, 409],
+    ["kho R2 gần đầy (9 GB)", "mua-mua", epub, { env: envWith(fakeR2({ "main/to.epub": { length: 9e9 - 10 } })) }, 507],
   ];
-  for (const [name, body, opts, want] of badUploads) {
-    const r = await upload(body, opts);
+  for (const [name, slug, bytes, opts, want] of badUploads) {
+    const r2 = fakeR2();
+    const r = await uploadCall(slug, bytes, { env: envWith(r2), ...opts });
     expect(`gửi file: ${name}`, r.status, want);
+    expect(`gửi file: ${name}: không để lại file trong kho`, r2.store.size, 0);
   }
-  // Gửi file đúng: GitHub nhận nguyên văn, trả về mã sha
-  const up = await upload(goodBody);
+  // Gửi file đúng (bản thử dev): R2 nhận nguyên văn ở ngăn "dev/"
+  const r2 = fakeR2();
+  const up = await uploadCall("mua-mua", epub, { base: DEV, env: envWith(r2) });
   expect("gửi file đúng", up.status, 200);
-  expect("gửi file đúng: trả mã", up.data.blob, SHA);
-  const blobCall = up.calls.find((c) => c.path === "/git/blobs");
-  expect("gửi file đúng: GitHub nhận nguyên văn", blobCall?.raw === goodBody, true);
-  expect("gửi file đúng: chỉ một lần gọi GitHub", up.calls.length, 1);
+  expect("gửi file đúng: trả cỡ file", up.data.size, epub.length);
+  expect("gửi file đúng: R2 nhận nguyên văn", Buffer.from(r2.store.get("dev/mua-mua.epub") ?? []).equals(Buffer.from(epub)), true);
+  expect("gửi file đúng: không ghi gì lên GitHub", up.calls.every((c) => c.method === "GET"), true);
+
+  // Trang đọc lấy file từ R2
+  const read = (slug, base = DEV) => handleEpub(new Request(`${base}epub?sach=${slug}`), envWith(r2));
+  const got = await read("mua-mua");
+  expect("lấy sách từ R2", got.status, 200);
+  expect("lấy sách từ R2: đúng file", Buffer.from(await got.arrayBuffer()).equals(Buffer.from(epub)), true);
+  expect("lấy sách nhánh khác không thấy", (await read("mua-mua", MAIN)).status, 404);
+  expect("lấy sách tên lạ", (await read("..%2Fx")).status, 400);
 
   // Lưu sách: các trường hợp phải bị chặn
-  const save = (body, opts) => call(handleReading, "save-reading", body, opts);
-  const good = { slug: "mua-mua", title: "Mùa mưa", author: "Tô Hoài", lang: "vi", blob: SHA, cover: JPEG };
+  const save = (body, opts = {}) => call(handleReading, "save-reading", body, { env: envWith(r2), ...opts });
+  const good = { slug: "mua-mua", title: "Mùa mưa", author: "Tô Hoài", lang: "vi", cover: JPEG };
   const badSaves = [
     ["tên thư mục kiểu ../", { ...good, slug: "../functions" }, {}, 400],
-    ["ngôn ngữ lạ", { ...good, lang: "fr" }, {}, 400],
-    ["thiếu tên sách", { ...good, title: "  " }, {}, 400],
-    ["thiếu mã file", { ...good, blob: "abc" }, {}, 400],
-    ["bìa không phải JPEG", { ...good, cover: Buffer.from("png").toString("base64") }, {}, 400],
-    ["trùng sách đã có", good, { github: fakeGithub(["mua-mua"]) }, 409],
-    ["trang khác gửi thay", good, { headers: { Origin: "https://trang-la.com" } }, 403],
+    ["ngôn ngữ lạ", { ...good, lang: "fr" }, { base: DEV }, 400],
+    ["thiếu tên sách", { ...good, title: "  " }, { base: DEV }, 400],
+    ["chưa gửi file EPUB", good, {}, 400], // file ở ngăn dev/, lưu từ trang chính -> không thấy
+    ["chưa gắn kho R2", good, { base: DEV, env: { GITHUB_TOKEN: "t" } }, 503],
+    ["bìa không phải JPEG", { ...good, cover: Buffer.from("png").toString("base64") }, { base: DEV }, 400],
+    ["trùng sách đã có", good, { base: DEV, github: fakeGithub(["mua-mua"]) }, 409],
+    ["trang khác gửi thay", good, { base: DEV, headers: { Origin: "https://trang-la.com" } }, 403],
     ["xóa sách không có", { slug: "khong-co", delete: true }, {}, 404],
     ["đổi ngôn ngữ sách không có", { slug: "khong-co", setLang: "en" }, {}, 404],
     ["đổi sang ngôn ngữ lạ", { slug: "mua-mua", setLang: "fr" }, { github: fakeGithub(["mua-mua"]) }, 400],
@@ -255,23 +308,33 @@ async function checkServer(errors) {
     expect(`lưu sách: ${name}`, r.status, want);
   }
 
-  // Lưu đúng (bản thử dev -> nhánh dev): một commit gồm book.epub (dùng lại mã), cover.jpg, info.json
+  // Lưu đúng (bản thử dev -> nhánh dev): một commit gồm cover.jpg + info.json (file EPUB đã ở R2)
   const ok = await save(good, { base: DEV });
   expect("lưu sách đúng", ok.status, 200);
   const tree = ok.calls.find((c) => c.path === "/git/trees")?.body?.tree ?? [];
-  expect("lưu sách đúng: các file", tree.map((t) => t.path).sort().join(","), "dang-doc/mua-mua/book.epub,dang-doc/mua-mua/cover.jpg,dang-doc/mua-mua/info.json");
-  expect("lưu sách đúng: book.epub dùng mã đã gửi", tree.find((t) => t.path.endsWith("book.epub"))?.sha, SHA);
+  expect("lưu sách đúng: các file", tree.map((t) => t.path).sort().join(","), "dang-doc/mua-mua/cover.jpg,dang-doc/mua-mua/info.json");
   expect("lưu sách đúng: vào nhánh dev", ok.calls.some((c) => c.method === "PATCH" && c.path === "/git/refs/heads/dev"), true);
   const infoBlob = ok.calls.find((c) => c.path === "/git/blobs" && c.raw.includes('"encoding":"utf-8"'));
   const info = infoBlob ? JSON.parse(JSON.parse(infoBlob.raw).content) : {};
-  expect("lưu sách đúng: info.json", `${info.title}|${info.author}|${info.lang}|${info.cover}|${/^\d{2}\/\d{2}\/\d{4}$/.test(info.added)}`, "Mùa mưa|Tô Hoài|vi|cover.jpg|true");
-  // Không có bìa: cover = null, không có cover.jpg
-  const noCover = await save({ ...good, cover: undefined });
+  expect("lưu sách đúng: info.json", `${info.title}|${info.author}|${info.lang}|${info.cover}|${/^\d{2}\/\d{2}\/\d{4}$/.test(info.added)}|${info.storage}|${info.size}`, `Mùa mưa|Tô Hoài|vi|cover.jpg|true|r2|${epub.length}`);
+  // Không có bìa: cover = null, chỉ có info.json
+  const noCover = await save({ ...good, cover: undefined }, { base: DEV });
   const noCoverTree = noCover.calls.find((c) => c.path === "/git/trees")?.body?.tree ?? [];
-  expect("lưu sách không bìa", noCoverTree.length, 2);
+  expect("lưu sách không bìa", noCoverTree.length, 1);
 
-  // Xóa khỏi kệ: một commit bỏ mọi file của thư mục
-  const del = await save({ slug: "mua-mua", delete: true }, { github: fakeGithub(["mua-mua"]) });
+  // Xóa sách R2: commit bỏ thư mục trên GitHub + xóa hẳn file trong R2
+  const delR2 = await save({ slug: "mua-mua", delete: true }, { base: DEV, github: fakeGithub(["mua-mua"]) });
+  expect("xóa sách R2", delR2.status, 200);
+  expect("xóa sách R2: file trong kho mất thật", r2.store.has(epubKey("dev", "mua-mua")), false);
+  // File R2 sót lại (bước 2 lỗi), không có thư mục trên GitHub: vẫn xóa được, không commit gì
+  r2.store.set(epubKey("main", "sot-lai"), new Uint8Array(5));
+  const orphan = await save({ slug: "sot-lai", delete: true });
+  expect("xóa file sót lại", orphan.status, 200);
+  expect("xóa file sót lại: kho trống", r2.store.size, 0);
+  expect("xóa file sót lại: không commit", orphan.calls.some((c) => c.path === "/git/commits"), false);
+
+  // Xóa sách cũ (GitHub) khỏi kệ: một commit bỏ mọi file của thư mục
+  const del = await save({ slug: "mua-mua", delete: true }, { github: fakeGithub(["mua-mua"]) }); // sách cũ, không có trong R2
   expect("xóa sách", del.status, 200);
   const delTree = del.calls.find((c) => c.path === "/git/trees")?.body?.tree ?? [];
   expect("xóa sách: bỏ cả 3 file", delTree.filter((t) => t.sha === null).length, 3);

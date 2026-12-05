@@ -18,6 +18,7 @@
 // 14. Nhớ chỗ đang nghe cho mọi máy: máy chủ /api/position với kho KV giả, chỗ mới hơn thắng, gửi thưa (tools/check_position.js).
 // 15. Trang từng truyện: đầu trang chung, ngày đọc, drop ("Vì sao drop"), thoát ký tự (tools/check_detail.js).
 // 16. Trang từng phim + đường đi của một phim từ thư viện tới trang phim, đọc notebook bỏ qua phim (tools/check_phim.js).
+// 17. Dung lượng: cách viết MB/GB, máy chủ /api/storage với GitHub/R2/KV giả, mục Dung lượng ở Cài đặt (tools/check_storage.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -38,6 +39,7 @@ import { checkVoice } from "./check_voice.js";
 import { checkPosition } from "./check_position.js";
 import { checkDetail } from "./check_detail.js";
 import { checkPhim } from "./check_phim.js";
+import { checkStorage } from "./check_storage.js";
 
 const errors = [];
 const MAX_COVER_KB = 300; // ảnh bìa nặng hơn mức này là chưa thu nhỏ
@@ -167,6 +169,7 @@ errors.push(...(await checkSettings()));
 errors.push(...(await checkDangDoc()));
 errors.push(...(await checkVoice()));
 errors.push(...(await checkPosition()));
+errors.push(...(await checkStorage()));
 
 if (errors.length) {
   console.log(`CÓ ${errors.length} LỖI:`);

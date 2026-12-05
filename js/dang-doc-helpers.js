@@ -15,12 +15,15 @@ export function uniqueSlug(base, existing) {
   }
 }
 
-// Đầu và đuôi của chữ JSON gửi lên /api/upload-epub (ở giữa là file EPUB mã hóa base64).
-export const UPLOAD_HEAD = '{"encoding":"base64","content":"';
-export const UPLOAD_TAIL = '"}';
+// Địa chỉ file EPUB của một cuốn (tính từ trang dang-doc/doc.html): kho R2 qua /api/epub,
+// hoặc book.epub ngay trong thư mục sách (sách tải lên trước khi có R2, DECISIONS 28).
+export const epubUrl = (book) => (book.storage === "r2" ? `../api/epub?sach=${book.slug}` : `${book.slug}/book.epub`);
 
-// "data:application/epub+zip;base64,UEsDB..." -> "UEsDB..."
+// "data:image/jpeg;base64,/9j/..." -> "/9j/..." (ảnh bìa gửi lên dạng base64)
 export const base64FromDataUrl = (dataUrl) => String(dataUrl).slice(String(dataUrl).indexOf(",") + 1);
+
+// Địa chỉ gửi file EPUB lên kho R2 (bước 1 của "Tải EPUB", tính từ trang dang-doc/index.html).
+export const uploadUrl = (slug) => `../api/upload-epub?sach=${encodeURIComponent(slug)}`;
 
 // Địa chỉ trang đọc: "?sach=ten-sach&chuong=3" -> { slug: "ten-sach", chapter: 2 } (chương đếm từ 0; không ghi -> null)
 export function readerParams(search) {

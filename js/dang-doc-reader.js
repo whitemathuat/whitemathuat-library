@@ -9,7 +9,8 @@ import { openEpub } from "./epub-book.js";
 import { setupVoice } from "./voice-ui.js";
 import { createPositionSync } from "./listen-position.js";
 import { resumeLabel } from "./position-helpers.js";
-import { LANG_LABELS, readerParams, clampChapter, chapterView } from "./dang-doc-helpers.js";
+import { LANG_LABELS, readerParams, clampChapter, chapterView, epubUrl } from "./dang-doc-helpers.js";
+import { removeQuestion } from "./storage-helpers.js";
 
 const $ = (id) => document.getElementById(id);
 const books = JSON.parse($("shelf-books").textContent);
@@ -180,7 +181,7 @@ $("lang-save").addEventListener("click", async () => {
 
 // ---------- Xóa khỏi kệ (hỏi lại trước) ----------
 $("remove").addEventListener("click", () => {
-  $("confirm-text").textContent = `Xóa hẳn “${info.title}” khỏi kệ? Mất cả file EPUB.`;
+  $("confirm-text").textContent = removeQuestion(info);
   openBox("confirm");
 });
 $("confirm-no").addEventListener("click", () => openBox(null));
@@ -214,8 +215,11 @@ async function start() {
   $("toc").open = !matchMedia("(max-width: 760px)").matches; // máy tính: mở sẵn mục lục
   $("chapter-num").textContent = "Đang tải sách…";
   try {
-    const res = await fetch(`${info.slug}/book.epub`);
-    if (!res.ok) throw new Error(`máy chủ trả lỗi ${res.status}`);
+    const res = await fetch(epubUrl(info));
+    if (!res.ok) {
+      const reply = await res.json().catch(() => ({}));
+      throw new Error(reply.message || `máy chủ trả lỗi ${res.status}`);
+    }
     reader.epub = await openEpub(new Uint8Array(await res.arrayBuffer()));
   } catch (err) {
     $("chapter-num").textContent = "";

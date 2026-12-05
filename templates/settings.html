@@ -28,9 +28,16 @@
   </div>
 </section>
 <p class="message" id="message" role="status"></p>
+
+<!-- Dung lượng: mỗi kho một dòng, số liệu lấy mới mỗi lần mở trang (js/storage-panel.js) -->
+<h2 class="section-title">Dung lượng</h2>
+<section class="paper rows" id="storage" aria-live="polite">
+  <p class="row hint" id="storage-status">Đang đọc số liệu…</p>
+</section>
 </main>
 {footer}
 <script src="../js/settings.js"></script>
 <script src="../js/settings-page.js"></script>
+<script type="module" src="../js/storage-panel.js"></script>
 </body>
 </html>

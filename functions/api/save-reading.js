@@ -1,14 +1,18 @@
 // Bước 2 của "Tải EPUB" (trang Đang đọc): lưu một cuốn lên kệ thành MỘT lần lưu (commit) trên GitHub.
-// Thư mục mỗi cuốn: dang-doc/<slug>/ gồm book.epub, info.json (tên, tác giả, ngôn ngữ, ngày thêm, bìa)
-// và cover.jpg (nếu EPUB có bìa). Sau đó GitHub Action dựng lại trang kệ (.github/workflows/build-books.yml).
+// File EPUB đã nằm trong kho R2 từ bước 1 (functions/api/upload-epub.js, DECISIONS 28).
+// Thư mục mỗi cuốn trên GitHub: dang-doc/<slug>/ gồm info.json (tên, tác giả, ngôn ngữ, ngày thêm, bìa,
+// storage: "r2", size) và cover.jpg (nếu EPUB có bìa). Sách tải lên trước khi có R2 thì còn book.epub
+// ngay trong thư mục này. Sau đó GitHub Action dựng lại trang kệ (.github/workflows/build-books.yml).
 //
-//   POST /api/save-reading -> thêm sách:
-//     { slug, title, author, lang: "vi"|"en"|"zh", blob: "<sha từ /api/upload-epub>", cover: "base64 JPEG" (không bắt buộc) }
-//   POST /api/save-reading -> xóa sách khỏi kệ: { slug, delete: true }
+//   POST /api/save-reading -> thêm sách (file đã có trong R2):
+//     { slug, title, author, lang: "vi"|"en"|"zh", cover: "base64 JPEG" (không bắt buộc) }
+//   POST /api/save-reading -> xóa sách khỏi kệ: { slug, delete: true } (xóa cả file trong R2)
 //   POST /api/save-reading -> đổi ngôn ngữ (lúc tải lên chọn sai): { slug, setLang: "vi"|"en"|"zh" }
 // Cùng luật, cùng chìa khóa GITHUB_TOKEN với functions/api/save-book.js.
 
 import { UserError, json, branchForHost, github, commitFiles, readJsonBody, todayVN, checkSlug, listFiles } from "./save-book.js";
+import { epubBucket } from "./epub-store.js";
+import { epubKey } from "../../js/storage-helpers.js";
 
 export const LANGS = ["vi", "en", "zh"]; // Việt, Anh, Trung
 const MAX_COVER_BYTES = 300 * 1024;
@@ -22,16 +26,15 @@ function shortText(value, name, required) {
   return text;
 }
 
-// Kiểm tra dữ liệu gửi lên, trả về { slug, dir, files }.
-export function readingFiles(body, today) {
+// Kiểm tra dữ liệu gửi lên, trả về { slug, dir, files }. size = cỡ file EPUB trong R2 (byte).
+export function readingFiles(body, today, size) {
   const slug = checkSlug(body);
   const dir = `dang-doc/${slug}`;
   const title = shortText(body.title, "Tên sách", true);
   const author = shortText(body.author, "Tác giả", false);
   if (!LANGS.includes(body.lang)) throw new UserError("Ngôn ngữ phải là Việt, Anh hoặc Trung");
-  if (!/^[0-9a-f]{40}$/.test(String(body.blob ?? ""))) throw new UserError("Chưa gửi file EPUB");
 
-  const files = [{ path: `${dir}/book.epub`, sha: body.blob }];
+  const files = [];
   let cover = null;
   if (body.cover != null) {
     let bytes;
@@ -45,7 +48,7 @@ export function readingFiles(body, today) {
     files.push({ path: `${dir}/cover.jpg`, content: String(body.cover), encoding: "base64" });
     cover = "cover.jpg";
   }
-  const info = { title, author, lang: body.lang, added: today, cover };
+  const info = { title, author, lang: body.lang, added: today, cover, storage: "r2", size };
   files.push({ path: `${dir}/info.json`, content: `${JSON.stringify(info, null, 2)}\n`, encoding: "utf-8" });
   return { slug, dir, files };
 }
@@ -82,13 +85,21 @@ export async function handleReading(request, env, fetchFn = fetch) {
     const token = env.GITHUB_TOKEN;
     const body = await readJsonBody(request, url);
 
-    // Xóa khỏi kệ: bỏ cả thư mục dang-doc/<slug> trong một lần lưu (vẫn lấy lại được từ lịch sử Git).
+    // Xóa khỏi kệ: bỏ cả thư mục dang-doc/<slug> trong một lần lưu, rồi xóa file EPUB trong R2 (mất thật).
+    // Sách cũ không có file trong R2 thì chỉ xóa trên GitHub; file R2 sót lại (lưu bước 2 lỗi) thì chỉ xóa file đó.
     if (body?.delete === true) {
       const slug = checkSlug(body);
+      const key = epubKey(branch, slug);
+      const bucket = env.SACH_EPUB;
+      const inR2 = bucket ? Boolean(await bucket.head(key)) : false;
       const paths = await listFiles(fetchFn, token, branch, `dang-doc/${slug}`);
-      if (!paths.length) throw new UserError(`Kệ không có sách “${slug}”`, 404);
-      const files = paths.map((path) => ({ path, delete: true }));
-      const sha = await commitFiles(fetchFn, token, branch, `Website: remove reading book ${slug}`, files);
+      if (!paths.length && !inR2) throw new UserError(`Kệ không có sách “${slug}”`, 404);
+      let sha = null;
+      if (paths.length) {
+        const files = paths.map((path) => ({ path, delete: true }));
+        sha = await commitFiles(fetchFn, token, branch, `Website: remove reading book ${slug}`, files);
+      }
+      if (inR2) await bucket.delete(key);
       return json({ ok: true, message: "Đã xóa. Kệ sẽ cập nhật sau khoảng 1–2 phút.", branch, commit: sha });
     }
 
@@ -97,7 +108,11 @@ export async function handleReading(request, env, fetchFn = fetch) {
       return json({ ok: true, message: "Đã đổi ngôn ngữ. Kệ sẽ cập nhật sau khoảng 1–2 phút.", branch, commit: sha });
     }
 
-    const { slug, dir, files } = readingFiles(body, todayVN());
+    // File EPUB phải đã nằm trong R2 (bước 1); cỡ file lấy từ kho, không tin số trình duyệt gửi.
+    const slug = checkSlug(body);
+    const stored = await epubBucket(env).head(epubKey(branch, slug));
+    if (!stored) throw new UserError("Chưa gửi file EPUB (hoặc gửi bị lỗi), thử lại nhé");
+    const { dir, files } = readingFiles(body, todayVN(), stored.size);
     // Không ghi đè sách đã có trên kệ
     if (await github(fetchFn, token, "GET", `/contents/${dir}/info.json?ref=${branch}`)) {
       throw new UserError("Trên kệ đã có sách cùng tên thư mục này", 409);

@@ -33,6 +33,7 @@
   /* Lời báo trên trang Thêm sách */
   --error: #a8325e;
   --ok: #2f6b4f;
+  --warn: #c8742c; /* cam dịu: thanh dung lượng đầy trên 80% */
   /* Phông chữ */
   --tall: "Barlow Condensed", "Be Vietnam Pro", sans-serif; /* chữ cao, hẹp: tiêu đề */
   --hand: "Lora", serif;                                   /* chữ nghiêng: lời nhỏ, ghi chú */

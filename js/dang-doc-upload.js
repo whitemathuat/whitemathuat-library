@@ -1,10 +1,10 @@
 // Kệ "Đang đọc" (dang-doc/index.html): nút "Tải EPUB" mở khung chọn file + ngôn ngữ.
 // Chọn file -> mở EPUB ngay trong trình duyệt để xem trước tên, tác giả, số chương, bìa.
-// Lưu = 2 bước: gửi file lên /api/upload-epub (chảy thẳng sang GitHub) rồi /api/save-reading
-// (lưu book.epub + info.json + cover.jpg thành một lần lưu). GitHub Action dựng lại kệ sau 1–2 phút.
+// Lưu = 2 bước: gửi nguyên file lên /api/upload-epub (cất vào kho R2) rồi /api/save-reading
+// (lưu info.json + cover.jpg lên GitHub thành một lần lưu). GitHub Action dựng lại kệ sau 1–2 phút.
 import { openEpub, guessLang } from "./epub-book.js";
 import { slugify } from "./add-book-helpers.js";
-import { MAX_EPUB_BYTES, uniqueSlug, UPLOAD_HEAD, UPLOAD_TAIL, base64FromDataUrl } from "./dang-doc-helpers.js";
+import { MAX_EPUB_BYTES, uniqueSlug, uploadUrl, base64FromDataUrl } from "./dang-doc-helpers.js";
 
 const MAX_COVER_BYTES = 300 * 1024;
 const COVER_WIDTH = 400; // bìa trên kệ nhỏ, 400 px là đủ nét
@@ -117,8 +117,8 @@ $("epub-file").addEventListener("change", async (e) => {
 });
 
 // Gửi một yêu cầu tới máy chủ, trả về câu trả lời JSON (lỗi -> báo lỗi dễ hiểu).
-async function post(url, body) {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+async function post(url, body, type = "application/json") {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": type }, body });
   let reply = {};
   try {
     reply = await res.json();
@@ -137,18 +137,17 @@ $("upload").addEventListener("submit", async (e) => {
   $("epub-file").disabled = true;
   try {
     const mb = (state.file.size / 1e6).toFixed(1).replace(".", ",");
-    showMessage(`Đang gửi file lên GitHub (${mb} MB), chờ chút…`);
-    const base64 = await readBase64(state.file);
-    const upload = await post("../api/upload-epub", new Blob([UPLOAD_HEAD, base64, UPLOAD_TAIL], { type: "application/json" }));
+    showMessage(`Đang gửi file lên kho R2 (${mb} MB), chờ chút…`);
+    const book = state.book;
+    const slug = uniqueSlug(slugify(book.title), existing);
+    await post(uploadUrl(slug), state.file, "application/epub+zip");
 
     showMessage("Đang lưu lên kệ…");
-    const book = state.book;
     const payload = {
-      slug: uniqueSlug(slugify(book.title), existing),
+      slug,
       title: book.title,
       author: book.author,
       lang: $("epub-lang").value,
-      blob: upload.blob,
       ...(state.cover ? { cover: state.cover.base64 } : {}),
     };
     const reply = await post("../api/save-reading", JSON.stringify(payload));

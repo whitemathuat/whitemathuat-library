@@ -35,6 +35,8 @@ Short status page: rewrite it, do not append a diary. Verification details go in
   - Reader extras (on `dev`): "Đổi ngôn ngữ" button under the chapter list (fixes a wrong language chosen at upload; voices change with it); on desktop the left column scrolls on its own when taller than the screen (confirm boxes always reachable). Not yet tried by the user.
   - Step D: Google Cloud TTS as backup, usage counting (stop at 90%), 1 USD budget alert, usage table on the Cài đặt page.
 
+- EPUB storage → Cloudflare R2 + "Dung lượng" on the Cài đặt page (DECISIONS 28, on `dev`, checked by machine with a fake R2 only). **Until the user turns on R2 and binds it, "Tải EPUB" on the dev preview says "Chưa gắn kho R2".** User must do (Claude guides): add a card + enable R2 in Cloudflare, create bucket `doc-gay-epub`, bind it to the Pages project as `SACH_EPUB` (Production AND Preview), then a new dev deployment. The old test book `me-muoi` stays on GitHub and still opens.
+
 ## Next steps
 0. Truyện + phim: all 3 steps done and merged into `dev`. On the dev preview the user tries: "+ Thêm sách" → choose Phim, add a real film (poster, dates, review); open it from the library (filter Phim); "Sửa" it; set a truyện to Drop with a reason, then back to Đã xong; delete a test film.
 0b. User: Azure key + 2 secrets + KV link (above), upload a real EPUB on the dev preview, listen on Android + iPhone with the screen locked. Then Step D (Google backup + usage counting).

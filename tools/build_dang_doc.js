@@ -1,4 +1,5 @@
-// Tạo 2 trang "Đang đọc" từ các thư mục dang-doc/<slug>/ (mỗi thư mục: book.epub, info.json, cover.jpg nếu có):
+// Tạo 2 trang "Đang đọc" từ các thư mục dang-doc/<slug>/ (mỗi thư mục: info.json, cover.jpg nếu có;
+// file EPUB nằm trong kho R2, hoặc book.epub ngay trong thư mục với sách tải lên trước khi có R2):
 //   templates/dang-doc.html        -> dang-doc/index.html (kệ sách + khung "Tải EPUB")
 //   templates/dang-doc-reader.html -> dang-doc/doc.html   (trang đọc: doc.html?sach=<slug>)
 // Phần chạy trên trình duyệt: js/dang-doc-upload.js (tải lên) và js/dang-doc-reader.js (mở EPUB, hiện chương).
@@ -25,7 +26,13 @@ export function readShelf() {
     const file = path.join(SHELF_DIR, slug, "info.json");
     if (!fs.existsSync(file)) continue;
     const info = JSON.parse(readText(file));
+    // File EPUB ở đâu: R2 (DECISIONS 28) hoặc ngay trong thư mục (sách tải lên trước khi có R2)
+    const local = path.join(SHELF_DIR, slug, "book.epub");
+    const storage = info.storage === "r2" ? "r2" : "github";
+    const size = storage === "r2" ? Number(info.size) || 0 : fs.existsSync(local) ? fs.statSync(local).size : 0;
     books.push({
+      storage,
+      size,
       slug,
       title: String(info.title ?? slug),
       author: String(info.author ?? ""),
