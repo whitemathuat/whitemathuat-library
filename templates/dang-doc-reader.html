@@ -39,16 +39,44 @@
     </div>
   </aside>
 
-  <article class="paper chapter" id="chapter" aria-live="polite">
-    <p class="chapter-num" id="chapter-num"></p>
-    <h2 id="chapter-title"></h2>
-    <!-- Chữ của chương: mỗi đoạn một <p class="para" data-i="số thứ tự"> (bước B sẽ đọc to + tô sáng từng đoạn) -->
-    <div class="chapter-text" id="chapter-text"></div>
-    <nav class="chapter-nav" aria-label="Chuyển chương">
-      <button type="button" id="prev">‹ Chương trước</button>
-      <button type="button" id="next">Chương sau ›</button>
-    </nav>
-  </article>
+  <div class="reader-main">
+    <article class="paper chapter" id="chapter" aria-live="polite">
+      <p class="chapter-num" id="chapter-num"></p>
+      <h2 id="chapter-title"></h2>
+      <p class="listen-hint">Chạm vào đoạn bất kỳ để nghe từ đó</p>
+      <!-- "Nghe tiếp từ chương X": chỗ nghe nhớ trên máy này hoặc máy khác (js/listen-position.js); không tự phát -->
+      <button type="button" class="resume" id="resume" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span id="resume-text"></span></button>
+      <!-- Chữ của chương: mỗi đoạn một <p class="para" data-i="số thứ tự">; đoạn đang nghe có thêm class "speaking" -->
+      <div class="chapter-text" id="chapter-text"></div>
+      <nav class="chapter-nav" aria-label="Chuyển chương">
+        <button type="button" id="prev">‹ Chương trước</button>
+        <button type="button" id="next">Chương sau ›</button>
+      </nav>
+    </article>
+
+    <!-- Trình phát giọng đọc (js/voice-ui.js + js/voice-player.js). Máy tính: dính ở đáy cột chữ; điện thoại: thanh dưới cùng màn hình -->
+    <section class="player" id="player" aria-label="Trình phát">
+      <div class="pl-progress">
+        <div class="pl-bar"><span id="pl-bar"></span></div>
+        <div class="pl-meta"><span id="pl-pos">Đoạn 1</span><span id="pl-left"></span></div>
+      </div>
+      <div class="pl-controls">
+        <button type="button" class="pl-icon" id="pl-prev" aria-label="Chương trước"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5l-9 7 9 7z"/></svg></button>
+        <button type="button" class="pl-icon pl-skip" id="pl-back" aria-label="Lùi 15 giây"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/></svg><span>15</span></button>
+        <button type="button" class="pl-play" id="pl-play" aria-label="Phát"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+        <button type="button" class="pl-icon pl-skip" id="pl-fwd" aria-label="Tới 15 giây"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4"/></svg><span>15</span></button>
+        <button type="button" class="pl-icon" id="pl-next" aria-label="Chương sau"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 5l9 7-9 7z"/></svg></button>
+      </div>
+      <div class="pl-options">
+        <button type="button" class="pl-pill pl-speed" id="pl-speed" aria-label="Đổi tốc độ đọc">1.0×</button>
+        <label class="pl-pill pl-voice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 8v8M16 8v8M4 11v2M20 11v2"/></svg><span class="sr-only">Giọng đọc</span><select id="pl-voice"></select></label>
+        <button type="button" class="pl-pill pl-chapters" id="pl-chapters">Chương</button>
+      </div>
+      <p class="pl-msg" id="pl-msg" role="status"></p>
+      <!-- Một thẻ <audio> duy nhất, đổi src từ khúc này sang khúc sau (bước C cần để nghe khi khóa màn hình) -->
+      <audio id="pl-audio" preload="auto"></audio>
+    </section>
+  </div>
 </div>
 <p class="message" id="message" role="status"></p>
 </main>

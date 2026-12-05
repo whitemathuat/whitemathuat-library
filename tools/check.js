@@ -14,8 +14,10 @@
 // 10. Trang sách: đọc cài đặt "Hiện vị trí highlight", mỗi ghi chú có dòng vị trí (tools/check_location.js).
 // 11. Trang Cài đặt + settings.json + chức năng "Lưu cài đặt" (functions/api/save-settings.js) (tools/check_settings.js).
 // 12. Trang Đang đọc: đọc EPUB, kệ sách, gửi/lưu/xóa sách trên máy chủ (tools/check_dang_doc.js).
-// 13. Trang từng truyện: đầu trang chung, ngày đọc, drop ("Vì sao drop"), thoát ký tự (tools/check_detail.js).
-// 14. Trang từng phim + đường đi của một phim từ thư viện tới trang phim, đọc notebook bỏ qua phim (tools/check_phim.js).
+// 13. Giọng đọc: chia khúc, SSML, máy chủ /api/voice với Azure giả, trình phát (tự sang khúc/chương), màn hình khóa (tools/check_voice.js).
+// 14. Nhớ chỗ đang nghe cho mọi máy: máy chủ /api/position với kho KV giả, chỗ mới hơn thắng, gửi thưa (tools/check_position.js).
+// 15. Trang từng truyện: đầu trang chung, ngày đọc, drop ("Vì sao drop"), thoát ký tự (tools/check_detail.js).
+// 16. Trang từng phim + đường đi của một phim từ thư viện tới trang phim, đọc notebook bỏ qua phim (tools/check_phim.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -32,6 +34,8 @@ import { checkLibrary } from "./check_library.js";
 import { checkLocation } from "./check_location.js";
 import { checkSettings } from "./check_settings.js";
 import { checkDangDoc } from "./check_dang_doc.js";
+import { checkVoice } from "./check_voice.js";
+import { checkPosition } from "./check_position.js";
 import { checkDetail } from "./check_detail.js";
 import { checkPhim } from "./check_phim.js";
 
@@ -161,6 +165,8 @@ errors.push(...checkDetail());
 errors.push(...checkPhim());
 errors.push(...(await checkSettings()));
 errors.push(...(await checkDangDoc()));
+errors.push(...(await checkVoice()));
+errors.push(...(await checkPosition()));
 
 if (errors.length) {
   console.log(`CÓ ${errors.length} LỖI:`);
