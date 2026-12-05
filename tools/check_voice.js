@@ -28,12 +28,15 @@ function checkHelpers(errors) {
   };
 
   // Giọng
-  expect("giọng tiếng Việt", v.voicesFor("vi").map((x) => x.id), ["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural"]);
+  expect("giọng tiếng Việt", v.voicesFor("vi").map((x) => x.id),
+    ["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural", "en-US-EmmaMultilingualNeural", "en-US-EvelynMultilingualNeural"]);
   expect("giọng tiếng Anh", v.voicesFor("en").length, 2);
   expect("giọng tiếng Trung", v.voicesFor("zh").length, 2);
   expect("ngôn ngữ lạ -> tiếng Việt", v.voicesFor("fr")[0].id, "vi-VN-HoaiMyNeural");
   for (const x of v.VOICES) {
-    if (!/^[a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural$/.test(x.id) || !x.id.startsWith(x.lang)) errors.push(`Giọng đọc: tên giọng lạ ${x.id}`);
+    // Giọng thường: tên bắt đầu bằng ngôn ngữ của nó. Giọng đa ngôn ngữ: "speak" đúng ngôn ngữ đó.
+    const okLang = x.speak ? x.speak.startsWith(x.lang) && x.id.includes("Multilingual") : x.id.startsWith(x.lang);
+    if (!/^[a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural$/.test(x.id) || !okLang) errors.push(`Giọng đọc: tên giọng lạ ${x.id}`);
   }
   expect("tìm giọng lạ", v.findVoice("vi-VN-Fake"), null);
 
@@ -45,6 +48,8 @@ function checkHelpers(errors) {
   expect("SSML", v.buildSsml('A & B <c> "d" \u0001e', "vi-VN-HoaiMyNeural"),
     '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="vi-VN"><voice name="vi-VN-HoaiMyNeural">A &amp; B &lt;c&gt; &quot;d&quot; e</voice></speak>');
   expect("SSML tiếng Trung", v.buildSsml("你好", "zh-CN-XiaoxiaoNeural").includes('xml:lang="zh-CN"'), true);
+  expect("SSML giọng đa ngôn ngữ đọc tiếng Việt", v.buildSsml("Chào & bạn", "en-US-EmmaMultilingualNeural"),
+    '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US"><voice name="en-US-EmmaMultilingualNeural"><lang xml:lang="vi-VN">Chào &amp; bạn</lang></voice></speak>');
 
   // Cắt đoạn dài ở cuối câu
   const sentence = "Câu này dài vừa phải để thử. ";

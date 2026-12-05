@@ -7,9 +7,12 @@
 // đang đọc đoạn nào; trong một khúc nhiều đoạn thì ước theo tỉ lệ số chữ.
 
 // Các giọng được phép (giọng "Neural" chính thức của Azure Speech).
+// speak = giọng "đa ngôn ngữ" (gốc tiếng Anh) được bảo đọc bằng thứ tiếng này (hơi lơ lớ).
 export const VOICES = [
   { id: "vi-VN-HoaiMyNeural", lang: "vi", label: "HoàiMy · nữ" },
   { id: "vi-VN-NamMinhNeural", lang: "vi", label: "NamMinh · nam" },
+  { id: "en-US-EmmaMultilingualNeural", lang: "vi", speak: "vi-VN", label: "Emma · nữ (giọng Tây)" },
+  { id: "en-US-EvelynMultilingualNeural", lang: "vi", speak: "vi-VN", label: "Evelyn · nữ (giọng Tây)" },
   { id: "en-US-AvaNeural", lang: "en", label: "Ava · nữ" },
   { id: "en-US-AndrewNeural", lang: "en", label: "Andrew · nam" },
   { id: "zh-CN-XiaoxiaoNeural", lang: "zh", label: "Xiaoxiao · nữ" },
@@ -43,10 +46,13 @@ export const escapeXml = (text) =>
   String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
 
 // Chữ SSML gửi cho Azure: giọng + chữ đã thoát ký tự đặc biệt.
+// Giọng đa ngôn ngữ: bọc chữ trong <lang> để Azure đọc đúng thứ tiếng (không tự đoán).
 export function buildSsml(text, voiceId) {
   const locale = voiceId.split("-").slice(0, 2).join("-"); // "vi-VN-HoaiMyNeural" -> "vi-VN"
+  const speak = findVoice(voiceId)?.speak;
+  const body = escapeXml(cleanText(text));
   return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}">` +
-    `<voice name="${voiceId}">${escapeXml(cleanText(text))}</voice></speak>`;
+    `<voice name="${voiceId}">${speak ? `<lang xml:lang="${speak}">${body}</lang>` : body}</voice></speak>`;
 }
 
 // Cắt một đoạn quá dài thành các mẩu ≤ max, ưu tiên cắt ở cuối câu, rồi ở dấu cách.

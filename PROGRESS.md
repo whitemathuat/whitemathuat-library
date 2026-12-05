@@ -13,14 +13,13 @@ Short status page: rewrite it, do not append a diary. Verification details go in
   - EPUB files in Cloudflare R2 + "Dung lượng" panel (28).
   - **EPUB highlight → library (29) ALL 3 STEPS DONE**: 1 truyện without Kindle (30), 2 highlight + notes on the reader in KV (31), 3 "Thêm vào thư viện" / "Cập nhật thư viện (n mới)" / "Drop" + delete-from-shelf confirms (32). Step 3 checked by machine (fake GitHub/KV) + headless Edge desktop and 375 px with a stub server. Not tested: real GitHub commit + Action build of an EPUB book, real KV, real phones.
 
-## User must do (Claude guides step by step, never keys in chat)
-1. Azure Speech key (free F0) → Cloudflare secrets `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` (Production AND Preview).
-2. KV link: Pages project → Settings → Bindings → KV namespace `VI_TRI` = `doc-gay-vi-tri` (Production AND Preview).
-3. R2: add a card + enable R2, bucket `doc-gay-epub`, bind as `SACH_EPUB` (Production AND Preview). Until then "Tải EPUB" on the dev preview says "Chưa gắn kho R2".
-4. Then a new dev deployment (push) and try on the dev preview.
+## Cloudflare setup: DONE (checked 2026-12-05)
+- Production AND Preview have `AZURE_SPEECH_KEY` (secret), `AZURE_SPEECH_REGION = southeastasia`, KV `VI_TRI`, R2 `SACH_EPUB`. The user heard the Azure voice on the dev preview (book `me-muoi`).
+- Voices for Vietnamese books: HoàiMy, NamMinh (Azure's only 2 native vi-VN voices) + Emma and Evelyn "Multilingual" (English voices told to read Vietnamese, slight accent; user picked them, DECISIONS 33). Emma/Evelyn not yet heard in the app.
 
 ## Next steps
-1. User tries DECISIONS 29 on the dev preview (needs KV binding, above), on the shelf book: select words → Tô / Ghi chú → "Thêm vào thư viện" (check prefilled add page, save, wait 1–2 min, book page Annotation shows "đoạn N") → tô one more → "Cập nhật thư viện (1 mới)" → "Drop" (prefilled) → "Xóa khỏi kệ" (read the confirm) → upload the same EPUB again (same folder name): old highlights come back.
+0. User tries Emma + Evelyn in the reader's voice menu. More native Vietnamese voices = Google (Step D, item 4).
+1. User tries DECISIONS 29 on the dev preview, on the shelf book: select words → Tô / Ghi chú → "Thêm vào thư viện" (check prefilled add page, save, wait 1–2 min, book page Annotation shows "đoạn N") → tô one more → "Cập nhật thư viện (1 mới)" → "Drop" (prefilled) → "Xóa khỏi kệ" (read the confirm) → upload the same EPUB again (same folder name): old highlights come back.
 2. User tries on the dev preview: "+ Thêm" → Truyện without a Kindle file (type title + author, cover) → library card "chưa có highlight", book page; edit it; add a Phim; set a truyện to Drop and back; delete a test book.
 3. Real phones (not testable by machine): listening with the screen locked on Android Chrome + iPhone Safari, lock-screen buttons, "Nghe tiếp" across devices. Known limits: iPhone usually no chapter buttons on the lock screen, may stop if Safari is closed; Android battery saver; seek bar is an estimate.
 4. "Đang đọc" Step D: Google Cloud TTS backup, usage counting (stop at 90%), 1 USD budget alert, usage table on Cài đặt.
