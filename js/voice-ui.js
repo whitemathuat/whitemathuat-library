@@ -6,7 +6,7 @@
 // mỗi khi đoạn đổi lúc đang nghe (force = false), khi dừng hoặc đổi chương (force = true).
 import { createPlayer } from "./voice-player.js";
 import { setupMediaSession } from "./voice-media.js";
-import { voicesFor, SPEEDS, nextSpeed, speedLabel, minutesLeft } from "./voice-helpers.js";
+import { voicesFor, SPEED_MIN, SPEED_MAX, SPEED_PRESETS, isSpeed, stepSpeed, speedLabel, minutesLeft } from "./voice-helpers.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -27,14 +27,21 @@ export function setupVoice(info, host, hooks = {}) {
   }
   const voice = fillVoices(info.lang);
   const savedRate = Number(localStorage.getItem("dang-doc:speed"));
-  const rate = SPEEDS.includes(savedRate) ? savedRate : 1;
+  const rate = isSpeed(savedRate) ? savedRate : 1;
   let paras = []; // các đoạn của chương đang hiện (để tính tiến độ)
   let current = 0;
   let shownChapter = null; // chương đang hiện (null = chưa hiện chương nào)
   let wasPlaying = false;
   let media = null; // màn hình khóa (tạo sau trình phát)
 
-  $("pl-speed").textContent = speedLabel(rate);
+  // Hiện tốc độ r trên nút, trong ô chọn, và đánh dấu nút nhanh trùng với nó
+  function showSpeed(r) {
+    $("pl-speed").textContent = speedLabel(r);
+    $("pl-speed-now").textContent = speedLabel(r);
+    $("pl-slower").disabled = r <= SPEED_MIN;
+    $("pl-faster").disabled = r >= SPEED_MAX;
+    for (const b of $("pl-presets").children) b.setAttribute("aria-pressed", String(Number(b.dataset.rate) === r));
+  }
 
   // Tiến độ: "Đoạn x / y", thanh màu vàng, thời gian còn lại ước chừng
   function showProgress() {
@@ -107,13 +114,36 @@ export function setupVoice(info, host, hooks = {}) {
   $("pl-fwd").addEventListener("click", () => player.skip(15));
   $("pl-prev").addEventListener("click", () => host.showChapter(player.state().chapter - 1, true));
   $("pl-next").addEventListener("click", () => host.showChapter(player.state().chapter + 1, true));
-  $("pl-speed").addEventListener("click", () => {
-    const r = nextSpeed(player.state().rate);
+  // Tốc độ: bấm nút mở ô nhỏ có − / + (mỗi bước 0.05) và các nút nhanh; chạm ra ngoài hoặc Esc để đóng.
+  const speedBox = $("pl-speed-box");
+  function setSpeed(r) {
     player.setRate(r);
     localStorage.setItem("dang-doc:speed", String(r));
-    $("pl-speed").textContent = speedLabel(r);
+    showSpeed(r);
     showProgress();
     media.position(current, r);
+  }
+  function openSpeed(open) {
+    speedBox.hidden = !open;
+    $("pl-speed").setAttribute("aria-expanded", String(open));
+  }
+  for (const p of SPEED_PRESETS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.rate = String(p);
+    b.textContent = speedLabel(p);
+    b.addEventListener("click", () => setSpeed(p));
+    $("pl-presets").append(b);
+  }
+  showSpeed(rate);
+  $("pl-speed").addEventListener("click", () => openSpeed(speedBox.hidden));
+  $("pl-slower").addEventListener("click", () => setSpeed(stepSpeed(player.state().rate, -1)));
+  $("pl-faster").addEventListener("click", () => setSpeed(stepSpeed(player.state().rate, 1)));
+  document.addEventListener("pointerdown", (e) => {
+    if (!speedBox.hidden && !e.target.closest(".pl-speed-wrap")) openSpeed(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !speedBox.hidden) { openSpeed(false); $("pl-speed").focus(); }
   });
   select.addEventListener("change", () => {
     localStorage.setItem(voiceKey, select.value);

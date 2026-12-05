@@ -28,9 +28,23 @@ export function voicesFor(lang) {
 export const findVoice = (id) => VOICES.find((v) => v.id === id) ?? null;
 
 // Tốc độ nghe (đổi bằng audio.playbackRate trên máy, không phải hỏi lại Azure).
-export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
-export const nextSpeed = (rate) => SPEEDS[(SPEEDS.indexOf(rate) + 1) % SPEEDS.length] ?? 1;
-export const speedLabel = (rate) => `${rate.toFixed(rate * 100 % 10 ? 2 : 1)}×`;
+// Chỉnh bằng nút − / + (mỗi bước 0.05, từ 0.5× đến 2.5×) hoặc các nút nhanh SPEED_PRESETS.
+export const SPEED_MIN = 0.5;
+export const SPEED_MAX = 2.5;
+export const SPEED_STEP = 0.05;
+export const SPEED_PRESETS = [0.9, 1, 1.1, 1.2, 1.5];
+const hundredths = (rate) => Math.round(rate * 100); // 1.1 -> 110 (tránh sai số kiểu 1.1*100 = 110.00000000000001)
+// Tốc độ hợp lệ: trong khoảng và đúng nấc 0.05 (1.15 được, 1.13 không).
+export const isSpeed = (rate) =>
+  typeof rate === "number" && Number.isFinite(rate) && rate >= SPEED_MIN - 1e-9 && rate <= SPEED_MAX + 1e-9 &&
+  Math.abs(rate * 100 - hundredths(rate)) < 1e-6 && hundredths(rate) % 5 === 0;
+// Một bước lên (dir = 1) hoặc xuống (dir = -1), không vượt khoảng cho phép.
+export const stepSpeed = (rate, dir) => {
+  const next = (hundredths(rate) + dir * 5) / 100;
+  return Math.min(SPEED_MAX, Math.max(SPEED_MIN, next));
+};
+// Chữ hiện trên nút: 1 -> "1.0×", 1.1 -> "1.1×", 1.15 -> "1.15×".
+export const speedLabel = (rate) => `${rate.toFixed(hundredths(rate) % 10 ? 2 : 1)}×`;
 
 // Giới hạn chữ: máy chủ nhận tối đa MAX_TEXT ký tự mỗi lần (Azure cho tới ~10 phút âm thanh
 // mỗi lần, 3000 ký tự ≈ 3–4 phút: còn xa giới hạn). Trình phát chia khúc nhỏ hơn thế.

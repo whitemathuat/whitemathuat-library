@@ -229,6 +229,20 @@
 .pl-pill { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid rgba(251, 246, 234, .4); border-radius: 99px; background: transparent; font: 500 13px var(--sans); }
 .pl-pill:hover, .pl-voice:focus-within { border-color: var(--text); }
 .pl-speed { font: 400 13px var(--mono) !important; }
+/* Ô chọn tốc độ: bật lên phía trên nút tốc độ */
+.pl-speed-wrap { position: relative; display: flex; }
+.pl-speed[aria-expanded="true"] { border-color: var(--text); background: rgba(251, 246, 234, .12); }
+.pl-speed-box { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 6; width: 250px; padding: 12px; border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
+.pl-speed-box[hidden] { display: none; }
+.pl-speed-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pl-step { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--ink) !important; font: 400 22px/1 var(--sans) !important; }
+.pl-step:hover:not(:disabled) { background: rgba(29, 53, 134, .08); }
+.pl-step:disabled { opacity: .35; cursor: default; }
+.pl-speed-now { font: 500 20px var(--mono); color: var(--navy); }
+.pl-presets { display: flex; justify-content: space-between; gap: 4px; margin-top: 10px; }
+.pl-presets button { flex: 1; min-height: 36px; padding: 0; border: 0; border-radius: 99px; background: rgba(29, 53, 134, .07); color: var(--ink) !important; font: 400 12px var(--mono) !important; }
+.pl-presets button:hover { background: rgba(29, 53, 134, .14); }
+.pl-presets button[aria-pressed="true"] { background: var(--navy); color: var(--text) !important; }
 .pl-voice svg { flex: 0 0 16px; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .pl-voice select { min-width: 0; border: 0; background: transparent; font: 500 13px var(--sans) !important; outline: none; }
 .pl-voice option { color: var(--ink); background: var(--paper); }

@@ -2,7 +2,7 @@
 
 Short status page: rewrite it, do not append a diary. Verification details go in commit messages.
 
-## Where we are (2026-12-05)
+## Where we are (2026-12-06)
 - Live at https://whitemathuat-library.pages.dev (= `main`). Daily work on branch `dev`; it goes live only with `/len-mang`. Not online yet: `git log online..HEAD --oneline`.
 - Generator is JavaScript (DECISIONS 4): `npm run parse`, `npm run covers`, `npm run build`, `npm run check`.
 - Done on `dev`, checked by machine, mostly NOT yet tried by the user online:
@@ -18,7 +18,7 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 - Voices for Vietnamese books: HoàiMy, NamMinh (Azure's only 2 native vi-VN voices) + Emma and Evelyn "Multilingual" (English voices told to read Vietnamese, slight accent; user picked them, DECISIONS 33). Emma/Evelyn not yet heard in the app.
 
 ## Next steps
-0. User tries Emma + Evelyn in the reader's voice menu. More native Vietnamese voices = Google (Step D, item 4).
+0. User tries the new speed box on the reader (DECISIONS 34: − / + by 0.05, quick 0.9–1.5). User tries Emma + Evelyn in the reader's voice menu. More native Vietnamese voices = Google (Step D, item 4).
 1. User tries DECISIONS 29 on the dev preview, on the shelf book: select words → Tô / Ghi chú → "Thêm vào thư viện" (check prefilled add page, save, wait 1–2 min, book page Annotation shows "đoạn N") → tô one more → "Cập nhật thư viện (1 mới)" → "Drop" (prefilled) → "Xóa khỏi kệ" (read the confirm) → upload the same EPUB again (same folder name): old highlights come back.
 2. User tries on the dev preview: "+ Thêm" → Truyện without a Kindle file (type title + author, cover) → library card "chưa có highlight", book page; edit it; add a Phim; set a truyện to Drop and back; delete a test book.
 3. Real phones (not testable by machine): listening with the screen locked on Android Chrome + iPhone Safari, lock-screen buttons, "Nghe tiếp" across devices. Known limits: iPhone usually no chapter buttons on the lock screen, may stop if Safari is closed; Android battery saver; seek bar is an estimate.

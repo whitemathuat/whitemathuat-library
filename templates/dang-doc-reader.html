@@ -129,7 +129,17 @@
         <button type="button" class="pl-icon" id="pl-next" aria-label="Chương sau"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 5l9 7-9 7z"/></svg></button>
       </div>
       <div class="pl-options">
-        <button type="button" class="pl-pill pl-speed" id="pl-speed" aria-label="Đổi tốc độ đọc">1.0×</button>
+        <div class="pl-speed-wrap">
+          <button type="button" class="pl-pill pl-speed" id="pl-speed" aria-label="Đổi tốc độ đọc" aria-haspopup="true" aria-expanded="false" aria-controls="pl-speed-box">1.0×</button>
+          <div class="pl-speed-box" id="pl-speed-box" role="group" aria-label="Tốc độ đọc" hidden>
+            <div class="pl-speed-row">
+              <button type="button" class="pl-step" id="pl-slower" aria-label="Chậm hơn">−</button>
+              <span class="pl-speed-now" id="pl-speed-now" aria-live="polite">1.0×</span>
+              <button type="button" class="pl-step" id="pl-faster" aria-label="Nhanh hơn">+</button>
+            </div>
+            <div class="pl-presets" id="pl-presets"></div>
+          </div>
+        </div>
         <label class="pl-pill pl-voice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 8v8M16 8v8M4 11v2M20 11v2"/></svg><span class="sr-only">Giọng đọc</span><select id="pl-voice"></select></label>
         <button type="button" class="pl-pill pl-chapters" id="pl-chapters">Chương</button>
       </div>

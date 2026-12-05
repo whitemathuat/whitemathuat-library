@@ -41,8 +41,15 @@ function checkHelpers(errors) {
   expect("tìm giọng lạ", v.findVoice("vi-VN-Fake"), null);
 
   // Tốc độ
-  expect("tốc độ kế tiếp", [0.75, 1, 2].map(v.nextSpeed), [1, 1.25, 0.75]);
-  expect("chữ tốc độ", v.SPEEDS.map(v.speedLabel), ["0.75×", "1.0×", "1.25×", "1.5×", "1.75×", "2.0×"]);
+  expect("tốc độ +", [1, 1.1, 1.15, 2.5].map((r) => v.stepSpeed(r, 1)), [1.05, 1.15, 1.2, 2.5]);
+  expect("tốc độ −", [1, 1.1, 0.55, 0.5].map((r) => v.stepSpeed(r, -1)), [0.95, 1.05, 0.5, 0.5]);
+  // Bấm + từ 0.5 tới 2.5: đủ 41 nấc, nấc nào cũng hợp lệ (không lệch vì sai số máy tính)
+  let r = v.SPEED_MIN, steps = 0;
+  while (r < v.SPEED_MAX && steps < 100) { r = v.stepSpeed(r, 1); steps++; if (!v.isSpeed(r)) errors.push(`Giọng đọc: nấc tốc độ lạ ${r}`); }
+  expect("số nấc tốc độ", steps, 40);
+  expect("tốc độ hợp lệ", [1, 1.1, 1.15, 0.5, 2.5, ...v.SPEED_PRESETS].every(v.isSpeed), true);
+  expect("tốc độ không hợp lệ", [1.13, 0.45, 2.55, 3, NaN, "1", null].some(v.isSpeed), false);
+  expect("chữ tốc độ", [0.9, 1, 1.1, 1.15, 1.2, 1.25, 2].map(v.speedLabel), ["0.9×", "1.0×", "1.1×", "1.15×", "1.2×", "1.25×", "2.0×"]);
 
   // SSML: chữ đặc biệt được thoát, ký tự điều khiển bị bỏ
   expect("SSML", v.buildSsml('A & B <c> "d" \u0001e', "vi-VN-HoaiMyNeural"),
