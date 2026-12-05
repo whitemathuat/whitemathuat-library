@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản mẫu 2: thẻ mượn sách + vé phim</title>
+<link rel="stylesheet" href="../../css/theme.css">
+<link rel="stylesheet" href="../../css/library.css">
+<style>
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 30px 24px 60px; }
+  .tabs { display: flex; gap: 8px; margin: 20px 0 22px; }
+  .tabs span { padding: 7px 16px; border: 1px solid rgba(255,255,255,.6); border-radius: 99px; font: 500 11px var(--mono); letter-spacing: 2px; text-transform: uppercase; }
+  .tabs .on { background: var(--navy); border-color: var(--navy); }
+
+  /* Lưới: mọi thẻ trong một hàng cao bằng nhau (stretch) */
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 190px)); gap: 22px; align-items: stretch; }
+
+  /* Khung chung cho cả 2 loại thẻ: cùng lề, cùng khoảng cách, cùng tỉ lệ bìa */
+  .slip { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px; color: var(--ink); box-shadow: var(--shadow); }
+  .slip .pic { width: 100%; aspect-ratio: 2/3; border-radius: 8px; object-fit: cover; }
+  .slip h3 { font: 600 24px/1 var(--tall); overflow-wrap: anywhere; }
+  .slip .author { font-size: 14px; }
+  .slip .meta { margin-top: auto; padding-top: 8px; font: 400 11px/1.7 var(--mono); color: var(--muted); }
+  .slip .meta .nw { white-space: nowrap; }
+  .slip .meta b { color: var(--ink); }
+
+  /* Thẻ mượn sách: giấy kem, dòng kẻ xanh rất nhạt, lỗ tròn nhỏ ở đầu thẻ */
+  .loan { border-radius: 6px; padding-top: 26px;
+    background: var(--paper) repeating-linear-gradient(180deg, transparent 0 23px, rgba(127,146,199,.12) 23px 24px); }
+  .loan::before { content: ""; position: absolute; top: 9px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #b3b0d6; box-shadow: inset 0 1px 2px rgba(0,0,0,.2); }
+  .loan .meta { border-top: 1px solid var(--line); }
+
+  /* Vé phim: vàng kem, 2 khuyết tròn hai bên, đường xé nét đứt */
+  .ticket { border-radius: 14px; padding-top: 26px; background: var(--yellow); }
+  .ticket::before, .ticket::after { content: ""; position: absolute; bottom: 52px; width: 18px; height: 18px; border-radius: 50%; background: #aeaad3; }
+  .ticket::before { left: -9px; } .ticket::after { right: -9px; }
+  .ticket .meta { border-top: 2px dashed rgba(29,42,92,.3); }
+  .p1 { background: linear-gradient(160deg, #2b3a6e, #e389ad); }
+  .p2 { background: linear-gradient(160deg, #314a3c, #f6e7a1); }
+
+  .rec { margin-top: 44px; padding: 22px 26px; border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow); font-size: 15px; }
+  .rec b.big { display: block; margin-bottom: 6px; font: 600 30px var(--tall); color: var(--navy); }
+  .rec li { margin-left: 20px; }
+
+  @media (max-width: 760px) { .shelf { grid-template-columns: 1fr 1fr; gap: 12px; } .slip { padding: 10px; padding-top: 22px; } .slip h3 { font-size: 20px; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="page-head">
+    <h1>thư viện.</h1>
+    <p class="script">bản mẫu 3: thẻ hẹp hơn, bìa tỉ lệ 2:3.</p>
+  </header>
+  <div class="tabs"><span class="on">Tất cả · 6</span><span>Truyện · 4</span><span>Phim · 2</span></div>
+
+  <div class="shelf">
+    <div class="slip loan">
+      <img class="pic" src="../../novels/unknown-lover/cover.jpg">
+      <span class="rating">★ 10 / 10</span>
+      <h3>Unknown Lover</h3>
+      <p class="author">Cinzano 505</p>
+      <p class="meta"><span class="nw"><b>159</b> highlight</span> · <span class="nw"><b>142</b> ghi chú</span><br>đọc 12/10 – 30/10/2026</p>
+    </div>
+    <div class="slip ticket">
+      <div class="pic p1"></div>
+      <span class="rating">★ 9 / 10</span>
+      <h3>Phim mẫu: Mùa Hè Năm Ấy</h3>
+      <p class="author">đạo diễn A</p>
+      <p class="meta"><span class="nw"><b>8</b> câu thoại</span> · <span class="nw"><b>12</b> ghi chú</span><br>xem 02/12/2026</p>
+    </div>
+    <div class="slip loan">
+      <img class="pic" src="../../novels/chim-hong-hac/cover.jpg">
+      <span class="rating none">chưa chấm</span>
+      <h3>Chim Hồng Hạc Côn Đồ</h3>
+      <p class="author">Trường Tri Oán</p>
+      <p class="meta"><span class="nw"><b>97</b> highlight</span> · <span class="nw"><b>76</b> ghi chú</span><br>đọc 01/11 – 26/11/2026</p>
+    </div>
+    <div class="slip ticket">
+      <div class="pic p2"></div>
+      <span class="rating none">chưa chấm</span>
+      <h3>Phim mẫu: Rừng Xanh</h3>
+      <p class="author">đạo diễn B</p>
+      <p class="meta"><span class="nw"><b>3</b> câu thoại</span> · <span class="nw"><b>5</b> ghi chú</span><br>xem 20/11/2026</p>
+    </div>
+  </div>
+
+  <div class="rec">
+    <b class="big">Đã sửa theo ý bạn</b>
+    <ul>
+      <li>Bỏ dòng "THẺ ĐỌC · Nº 03" và con dấu "ĐÃ ĐỌC".</li>
+      <li>Dòng kẻ trên giấy nhạt hơn nhiều (chỉ còn thoáng thấy).</li>
+      <li>Thẻ hẹp lại (khoảng 180 px), bìa đúng tỉ lệ 2:3 (giống bìa sách thật và poster phim).</li>
+      <li>Ngày "đọc ... – ..." và "xem ..." sẽ do bạn tự nhập ở trang Thêm/Sửa.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>

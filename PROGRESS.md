@@ -21,7 +21,7 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 - "Cài đặt" page (on `dev`, DECISIONS 19): gear icon in the top menu of every page; switch "Hiện vị trí highlight" saved to `settings.json` on GitHub, shared by all devices (other devices after 1–2 min, this one at once). Replaces the "Ẩn vị trí" button of DECISIONS 18. Checked by machine (desktop + 375 px, fake save); a real save on the dev preview not yet tried.
 - Kindle Bookmarks (on `dev`): bookmark lines (no text) are skipped; before, they stole the next heading and broke highlight+note pairs (Giam Cầm Trong Đêm Dài re-parsed: 137 pairs, 0 loose notes).
 
-- Scope (2026-12-05): the project covers only truyện + phim; Anime/Manga/Game shelves removed from the library page. Mockups of 4 ways to split Truyện / Phim shown to the user (A filter tabs, B two shelves, C two rooms, D by status); waiting for their choice.
+- Truyện + phim (2026-12-05): only these two (Anime/Manga/Game shelves removed). Design chosen = DECISIONS 22 (mockups in `docs/design-truyen-phim/`); nothing built yet.
 
 - "Đang đọc" listening page (DECISIONS 20, plan + design OK'd 2026-12-05). 4 steps, one plan each:
   - Step A DONE on `dev` (DECISIONS 21): menu "Đang đọc" → shelf `dang-doc/index.html` ("↑ Tải EPUB": file + language, preview of title/author/chapters/cover, "Lưu lên kệ"); click a book → `dang-doc/doc.html?sach=<slug>` (chapter list + chapter text, prev/next, "Xóa khỏi kệ"). Checked by machine (fake GitHub, desktop + 375 px screenshots with test EPUBs); a real upload on the dev preview not yet tried. Shelf is empty for now.

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản mẫu: drop + trang phim</title>
+<link rel="stylesheet" href="../../css/theme.css">
+<link rel="stylesheet" href="../../css/library.css">
+<link rel="stylesheet" href="../../css/detail.css">
+<style>
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 30px 24px 60px; }
+  .part { margin-top: 50px; padding-top: 30px; border-top: 1px dashed rgba(255,255,255,.5); }
+  .label { display: flex; gap: 14px; align-items: baseline; }
+  .label b { font: 600 64px/1 var(--tall); color: var(--title); }
+  .label span { font: 500 26px var(--tall); color: var(--title); }
+  .why { max-width: 780px; margin: 6px 0 22px; font: italic 500 17px/1.55 var(--hand); color: var(--script); }
+  .sub { margin: 26px 0 10px; font: 500 11px var(--mono); letter-spacing: 2px; text-transform: uppercase; }
+  .frame { padding: 24px; border-radius: 22px; background: rgba(255,255,255,.12); }
+
+  /* ===== Thẻ (giống bản mẫu 3) ===== */
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 190px)); gap: 22px; align-items: stretch; }
+  .slip { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px; padding-top: 26px; color: var(--ink); box-shadow: var(--shadow); }
+  .slip .pic { width: 100%; aspect-ratio: 2/3; border-radius: 8px; object-fit: cover; }
+  .slip h3 { font: 600 24px/1 var(--tall); overflow-wrap: anywhere; }
+  .slip .author { font-size: 14px; }
+  .slip .meta { margin-top: auto; padding-top: 8px; font: 400 11px/1.7 var(--mono); color: var(--muted); }
+  .slip .meta b { color: var(--ink); }
+  .nw { white-space: nowrap; }
+  .loan { border-radius: 6px; background: var(--paper) repeating-linear-gradient(180deg, transparent 0 23px, rgba(127,146,199,.12) 23px 24px); }
+  .loan::before { content: ""; position: absolute; top: 9px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #b3b0d6; box-shadow: inset 0 1px 2px rgba(0,0,0,.2); }
+  .loan .meta { border-top: 1px solid var(--line); }
+  .ticket { border-radius: 14px; background: var(--yellow); }
+  .ticket::before, .ticket::after { content: ""; position: absolute; bottom: 52px; width: 18px; height: 18px; border-radius: 50%; background: #aeaad3; }
+  .ticket::before { left: -9px; } .ticket::after { right: -9px; }
+  .ticket .meta { border-top: 2px dashed rgba(29,42,92,.3); }
+  .p1 { background: linear-gradient(160deg, #2b3a6e, #e389ad); }
+  .p2 { background: linear-gradient(160deg, #314a3c, #f6e7a1); }
+
+  /* ===== DROP kiểu 1: bìa phai màu + nhãn góc ===== */
+  .drop1 .pic { filter: grayscale(1) contrast(.9); opacity: .6; }
+  .drop1 h3, .drop1 .author { opacity: .6; }
+  .corner { position: absolute; top: 34px; left: 22px; padding: 3px 10px; border-radius: 99px; background: var(--ink); color: var(--paper); font: 600 10px var(--mono); letter-spacing: 2px; }
+
+  /* ===== DROP kiểu 2: dải băng chéo ===== */
+  .drop2 { overflow: hidden; }
+  .drop2 .pic { filter: saturate(.35); }
+  .band { position: absolute; top: 62px; right: -46px; width: 170px; padding: 4px 0; transform: rotate(35deg); text-align: center; background: var(--pink); color: #fff; font: 600 11px var(--mono); letter-spacing: 3px; box-shadow: 0 3px 8px rgba(0,0,0,.15); z-index: 2; }
+
+  /* ===== DROP kiểu 3: góc giấy bị gấp ===== */
+  .drop3 { clip-path: polygon(0 0, calc(100% - 34px) 0, 100% 34px, 100% 100%, 0 100%); }
+  .drop3::after { content: ""; position: absolute; top: 0; right: 0; width: 34px; height: 34px; background: linear-gradient(225deg, transparent 50%, #d9d0e4 50%); }
+  .drop3 .pic { filter: saturate(.4); }
+  .drop3 .meta .dropped { color: #a8325e; }
+
+  /* ===== Drop trên trang chi tiết ===== */
+  .drop-note { display: inline-flex; gap: 10px; align-items: center; margin: 4px 0 16px; padding: 8px 14px; border-radius: 12px; background: rgba(29,42,92,.28); font: 400 12px var(--mono); letter-spacing: 1px; }
+  .drop-note b { padding: 2px 8px; border-radius: 99px; background: var(--ink); color: var(--paper); font-weight: 600; letter-spacing: 2px; }
+  .drop-note i { font: italic 500 14px var(--hand); letter-spacing: 0; }
+  .head-dropped .book-cover img { filter: grayscale(.85); }
+
+  /* ===== Trang phim ===== */
+  .film .book-cover img, .film .book-cover .poster { border-color: var(--yellow); }
+  .film .poster { width: 100%; aspect-ratio: 2/3; border: 6px solid var(--yellow); box-shadow: 0 16px 34px rgba(0,0,0,.3); background: linear-gradient(160deg, #2b3a6e, #e389ad); }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 4px; font: 400 13px var(--mono); letter-spacing: 1px; color: var(--title); }
+  .letter { position: relative; padding: 40px 54px 44px; background: var(--paper); color: var(--ink); border-radius: 16px; box-shadow: var(--shadow);
+    background-image: repeating-linear-gradient(180deg, transparent 0 31px, rgba(127,146,199,.10) 31px 32px); }
+  .letter h2 { font: 600 44px/1 var(--tall); color: var(--navy); }
+  .letter .date { margin: 6px 0 22px; font: 400 11px var(--mono); letter-spacing: 2px; color: var(--muted); }
+  .letter p { max-width: 720px; margin-bottom: 16px; font: 400 17px/1.85 var(--sans); }
+  .letter .sign { font: italic 500 18px var(--hand); color: #4a5590; }
+  .side { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; margin-top: 18px; }
+  .quote-card { padding: 24px 26px; background: var(--paper); color: var(--ink); border-radius: 16px; box-shadow: var(--shadow); }
+  .quote-card h3 { margin-bottom: 10px; font: 600 30px/1 var(--tall); }
+  .q { padding: 12px 0; border-bottom: 1px dashed var(--line); }
+  .q .hl { font-size: 16px; }
+  .q .loc { margin-top: 4px; }
+  .opt { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--pink); border-radius: 99px; font: 500 10px var(--mono); letter-spacing: 1px; color: var(--pink); vertical-align: middle; }
+
+  .slip { transition: transform .25s; cursor: pointer; }
+  .slip:hover { transform: translateY(-4px) rotate(-.5deg); }
+  .drop3:hover { transform: none; }
+  .mini-drop { margin-right: 10px; padding: 2px 9px; border-radius: 99px; background: var(--ink); color: var(--paper); font-weight: 600; letter-spacing: 2px; opacity: 1; }
+  .memo { margin-top: 10px; font: italic 500 17px/1.6 var(--hand); color: #4a5590; }
+  .mini { margin: 12px 0 6px; font: 500 10px var(--mono); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips span { padding: 3px 10px; border: 1px solid var(--line); border-radius: 99px; font: 400 12px var(--mono); color: var(--muted); }
+  .chips .on { background: var(--navy); border-color: var(--navy); color: var(--paper); }
+  .side { grid-template-columns: 1fr 1fr; }
+  .rec { margin-top: 40px; padding: 22px 26px; border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow); font-size: 15px; }
+  .rec b.big { display: block; margin-bottom: 6px; font: 600 30px var(--tall); color: var(--navy); }
+  .rec li { margin: 0 0 4px 20px; }
+  @media (max-width: 760px) { .side { grid-template-columns: 1fr; } .letter { padding: 28px 22px; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="page-head">
+    <h1>drop &amp; phim.</h1>
+    <p class="script">cách đánh dấu truyện/phim bỏ dở, và trang chi tiết cho phim.</p>
+  </header>
+
+  <!-- ============ 1. DROP TRÊN THƯ VIỆN ============ -->
+  <section class="part">
+    <div class="label"><b>1</b><span>"Drop" trên trang Thư viện</span></div>
+    <p class="why">3 kiểu để chọn. Thẻ thường đặt bên trái để so. Dòng ngày ở đáy đổi thành "đọc … – drop …", kèm chỗ dừng (chương / phút) do bạn tự nhập.</p>
+
+    <p class="sub">Kiểu 1 · bìa phai thành đen trắng + nhãn DROP</p>
+    <div class="frame shelf">
+      <div class="slip loan"><img class="pic" src="../../novels/unknown-lover/cover.jpg"><span class="rating">★ 10 / 10</span><h3>Unknown Lover</h3><p class="author">Cinzano 505</p><p class="meta"><span class="nw"><b>159</b> highlight</span> · <span class="nw"><b>142</b> ghi chú</span><br>đọc 12/10 – 30/10/2026</p></div>
+      <div class="slip loan drop1"><span class="corner">DROP</span><img class="pic" src="../../novels/giam-cam-trong-dem-dai/cover.jpg"><span class="rating none">chưa chấm</span><h3>Giam Cầm Trong Đêm Dài</h3><p class="author">Mạch Hương Kê Ni</p><p class="meta"><span class="nw">dừng ở <b>chương 12</b></span><br>đọc 01/11 – drop 08/11</p></div>
+      <div class="slip ticket drop1"><span class="corner">DROP</span><div class="pic p2"></div><span class="rating none">chưa chấm</span><h3>Phim mẫu: Rừng Xanh</h3><p class="author">đạo diễn B</p><p class="meta"><span class="nw">dừng ở <b>phút 45</b></span><br>xem 15/11 – 20/11/2026</p></div>
+    </div>
+
+    <p class="sub">Kiểu 2 · dải băng chéo màu hồng</p>
+    <div class="frame shelf">
+      <div class="slip loan drop2"><span class="band">DROP</span><img class="pic" src="../../novels/giam-cam-trong-dem-dai/cover.jpg"><span class="rating none">chưa chấm</span><h3>Giam Cầm Trong Đêm Dài</h3><p class="author">Mạch Hương Kê Ni</p><p class="meta"><span class="nw">dừng ở <b>chương 12</b></span><br>đọc 01/11 – drop 08/11</p></div>
+      <div class="slip ticket drop2"><span class="band">DROP</span><div class="pic p2"></div><span class="rating none">chưa chấm</span><h3>Phim mẫu: Rừng Xanh</h3><p class="author">đạo diễn B</p><p class="meta"><span class="nw">dừng ở <b>phút 45</b></span><br>xem 15/11 – 20/11/2026</p></div>
+    </div>
+
+    <p class="sub">Kiểu 3 · góc giấy bị gấp lại (như gấp trang đánh dấu chỗ dừng)</p>
+    <div class="frame shelf">
+      <div class="slip loan drop3"><img class="pic" src="../../novels/giam-cam-trong-dem-dai/cover.jpg"><span class="rating none">chưa chấm</span><h3>Giam Cầm Trong Đêm Dài</h3><p class="author">Mạch Hương Kê Ni</p><p class="meta"><span class="nw dropped">drop ở <b>chương 12</b></span><br>đọc 01/11 – 08/11</p></div>
+      <div class="slip ticket drop3"><div class="pic p2"></div><span class="rating none">chưa chấm</span><h3>Phim mẫu: Rừng Xanh</h3><p class="author">đạo diễn B</p><p class="meta"><span class="nw dropped">drop ở <b>phút 45</b></span><br>xem 15/11 – 20/11/2026</p></div>
+    </div>
+  </section>
+
+  <!-- ============ 2. DROP TRÊN TRANG CHI TIẾT ============ -->
+  <section class="part">
+    <div class="label"><b>2</b><span>"Drop" trên trang chi tiết</span></div>
+    <p class="why">Dưới tên chỉ còn một nhãn nhỏ gọn "DROP · chương 12" (nằm cùng hàng với điểm). Lý do và ngày drop chuyển vào tab "Thông tin", thành một thẻ giấy riêng.</p>
+    <div class="frame">
+      <section class="book-head head-dropped" style="padding-bottom:24px">
+        <div class="book-cover"><img src="../../novels/giam-cam-trong-dem-dai/cover.jpg"></div>
+        <div class="book-meta">
+          <p class="kicker">sổ tay đọc</p>
+          <h1>Giam Cầm Trong Đêm Dài</h1>
+          <p class="author">Mạch Hương Kê Ni</p>
+          <div class="facts"><span>đọc 01/11 – 08/11/2026</span></div>
+          <p class="rating none" style="margin-top:8px"><span class="mini-drop">DROP · chương 12</span> chưa chấm</p>
+          <ul class="stats"><li><b>168</b><span>highlight</span></li><li><b>137</b><span>ghi chú</span></li><li><b>12</b><span>chương</span></li></ul>
+          <div class="head-actions"><div class="tabs"><button>Annotation</button><button class="active">Thông tin</button></div><a class="edit-book">Sửa</a></div>
+        </div>
+      </section>
+      <p class="sub">↓ tab "Thông tin"</p>
+      <div class="info">
+        <div class="info-card"><h3>Đọc truyện</h3><div class="links"><a class="btn">Link đọc ↗</a></div></div>
+        <div class="info-card"><h3>Vì sao drop</h3><p class="muted" style="margin-bottom:10px">dừng ở chương 12 · 08/11/2026</p><p style="font:italic 500 17px/1.6 var(--hand);color:#4a5590">Mạch truyện chậm quá, để dành lúc nào rảnh rỗi đọc tiếp.</p></div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="part">
+    <div class="label"><b>2b</b><span>Ngày đọc trên trang truyện</span></div>
+    <p class="why">Ngày đọc hiện thành một dòng chữ nhỏ ngay dưới tên tác giả; trang phim dùng đúng chỗ và kiểu chữ đó cho ngày xem. Chưa đọc xong thì hiện "đọc từ 01/12/2026". Chưa nhập ngày thì dòng này ẩn. Ở trang Thư viện, ngày vẫn nằm ở đáy thẻ như bản mẫu trước.</p>
+    <div class="frame">
+      <section class="book-head" style="padding-bottom:0">
+        <div class="book-cover"><img src="../../novels/unknown-lover/cover.jpg"></div>
+        <div class="book-meta">
+          <p class="kicker">sổ tay đọc</p>
+          <h1>Unknown Lover</h1>
+          <p class="author">Cinzano 505</p>
+          <div class="facts"><span>đọc 12/10 – 30/10/2026</span></div>
+          <p class="rating" style="margin-top:8px">★ 10 / 10</p>
+          <ul class="stats"><li><b>159</b><span>highlight</span></li><li><b>142</b><span>ghi chú</span></li><li><b>33</b><span>chương</span></li></ul>
+          <div class="head-actions"><div class="tabs"><button class="active">Annotation</button><button>Thông tin</button></div><a class="edit-book">Sửa</a></div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============ 3. TRANG CHI TIẾT PHIM ============ -->
+  <section class="part">
+    <div class="label"><b>3</b><span>Trang chi tiết phim (xem xong)</span></div>
+    <p class="why">Cùng một khuôn với trang truyện: dưới tên đạo diễn là dòng chữ nhỏ "xem … – …" (giống "đọc … – …" của truyện), rồi điểm, rồi 3 ô số to: năm · số tập (hoặc số phút với phim lẻ) · thể loại. Bên dưới là lá thư "Đôi lời muốn lói".</p>
+    <div class="frame film">
+      <section class="book-head">
+        <div class="book-cover"><div class="poster"></div></div>
+        <div class="book-meta">
+          <p class="kicker">nhật ký xem phim</p>
+          <h1>Phim mẫu: Mùa Hè Năm Ấy</h1>
+          <p class="author">đạo diễn A</p>
+          <div class="facts"><span>xem 02/12 – 05/12/2026</span></div>
+          <p class="rating" style="margin-top:8px">★ 9 / 10</p>
+          <ul class="stats"><li><b>2024</b><span>năm</span></li><li><b>16</b><span>tập</span></li><li><b>Tình cảm</b><span>thể loại</span></li></ul>
+          <div class="head-actions"><a class="edit-book">Sửa</a></div>
+        </div>
+      </section>
+      <article class="letter">
+        <h2>Đôi lời muốn lói</h2>
+        <p class="date">viết ngày 05/12/2026</p>
+        <p>Đây là chỗ bài cảm nhận của bạn. Viết dài hay ngắn tuỳ ý, xuống dòng thì thành đoạn mới, như phần review của truyện bây giờ.</p>
+        <p>Chữ to, dòng thưa, nền giấy có kẻ dòng thật nhạt, để đọc lại sau này vẫn dễ chịu như đọc một lá thư.</p>
+        <p class="sign">— white</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ 4. TRANG CHI TIẾT PHIM DROP ============ -->
+  <section class="part">
+    <div class="label"><b>4</b><span>Trang chi tiết phim (drop)</span></div>
+    <p class="why">Giống trang trên, nhưng poster phai đen trắng, có nhãn nhỏ "DROP · tập 5" cạnh điểm, và lá thư đổi thành "Vì sao drop" (có dòng chỗ dừng + ngày). Nếu bạn vẫn muốn viết thêm cảm nhận thì lá thư "Đôi lời muốn lói" hiện tiếp bên dưới; để trống thì ẩn.</p>
+    <div class="frame film">
+      <section class="book-head head-dropped">
+        <div class="book-cover"><div class="poster p2" style="filter:grayscale(.85)"></div></div>
+        <div class="book-meta">
+          <p class="kicker">nhật ký xem phim</p>
+          <h1>Phim mẫu: Rừng Xanh</h1>
+          <p class="author">đạo diễn B</p>
+          <div class="facts"><span>xem 15/11 – 20/11/2026</span></div>
+          <p class="rating none" style="margin-top:8px"><span class="mini-drop">DROP · tập 5</span> chưa chấm</p>
+          <ul class="stats"><li><b>2023</b><span>năm</span></li><li><b>12</b><span>tập</span></li><li><b>Trinh thám</b><span>thể loại</span></li></ul>
+          <div class="head-actions"><a class="edit-book">Sửa</a></div>
+        </div>
+      </section>
+      <article class="letter">
+        <h2>Vì sao drop</h2>
+        <p class="date">dừng ở tập 5 · 20/11/2026</p>
+        <p>Đây là chỗ lý do bạn bỏ dở: phim dài dòng, nhân vật chính khó thương, hay đơn giản là chưa đúng lúc.</p>
+        <p class="sign">— white</p>
+      </article>
+    </div>
+
+
+    <p class="sub">phim lẻ (1 tập) bị drop: chỗ dừng tính bằng phút</p>
+    <div class="frame film">
+      <section class="book-head head-dropped" style="padding-bottom:0">
+        <div class="book-cover"><div class="poster p1" style="filter:grayscale(.85)"></div></div>
+        <div class="book-meta">
+          <p class="kicker">nhật ký xem phim</p>
+          <h1>Phim mẫu: Đêm Không Ngủ</h1>
+          <p class="author">đạo diễn C</p>
+          <div class="facts"><span>xem 21/11/2026</span></div>
+          <p class="rating none" style="margin-top:8px"><span class="mini-drop">DROP · phút 45</span> chưa chấm</p>
+          <ul class="stats"><li><b>2022</b><span>năm</span></li><li><b>118</b><span>phút</span></li><li><b>Kinh dị</b><span>thể loại</span></li></ul>
+          <div class="head-actions"><a class="edit-book">Sửa</a></div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <div class="rec">
+    <b class="big">Tóm tắt bản chốt</b>
+    <ul>
+      <li><b>Thư viện:</b> nút lọc Tất cả / Truyện / Phim; truyện = thẻ mượn sách, phim = vé; thẻ hẹp, bìa 2:3; rê chuột thì nhích lên + nghiêng nhẹ (cả hai).</li>
+      <li><b>Drop trên Thư viện:</b> kiểu 1 (bìa đen trắng + nhãn DROP, dòng "dừng ở …").</li>
+      <li><b>Trang truyện drop:</b> nhãn nhỏ "DROP · chương …" cạnh điểm; lý do + ngày trong tab "Thông tin" (thẻ "Vì sao drop").</li>
+      <li><b>Trang phim:</b> poster viền vàng, cùng khuôn đầu trang như trên, ngày xem là một ngày hoặc một khoảng, + lá thư "Đôi lời muốn lói". Phim drop: thêm nhãn DROP + lá thư "Vì sao drop".</li>
+      <li><b>Chỗ dừng khi drop:</b> một ô chữ tự gõ ("chương 12", "tập 5", "phút 45"), nên dùng được cho truyện, phim bộ và phim lẻ.</li>
+      <li><b>Đầu trang truyện và phim cùng một khuôn:</b> tên → tác giả/đạo diễn → dòng nhỏ "đọc/xem … – …" → điểm (+ nhãn DROP) → 3 ô số to (truyện: highlight · ghi chú · chương; phim: năm · tập hoặc phút · thể loại).</li>
+      <li><b>Ngày tháng:</b> bạn tự nhập ở trang Thêm/Sửa (truyện: bắt đầu – xong; phim: từ – đến, ô "đến" để trống nếu xem trong một ngày).</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
