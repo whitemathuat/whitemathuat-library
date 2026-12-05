@@ -1,16 +1,19 @@
 // Giọng đọc cho trang "Đang đọc" (bước B): nhận một khúc chữ, hỏi Azure Speech (dịch vụ chính thức
 // của Microsoft, gói miễn phí F0 ~500.000 ký tự/tháng) rồi chuyển thẳng file MP3 về trình duyệt.
-// Không lưu gì trên máy chủ.
+// Giọng Google (bước D, provider "google" trong js/voice-helpers.js) đi qua functions/api/google-tts.js
+// (có đếm chữ, dừng ở 90% phần miễn phí). Không lưu âm thanh trên máy chủ.
 //
 //   POST /api/voice  { text: "chữ cần đọc", voice: "vi-VN-HoaiMyNeural" }  -> âm thanh audio/mpeg
 //   Lỗi -> JSON { ok: false, code, message }, code: "setup" (chưa đặt khóa), "quota" (hết lượt),
-//          "key" (khóa sai), "azure" (Azure lỗi), "input" (dữ liệu sai).
+//          "key" (khóa sai), "azure" (Azure lỗi), "input" (dữ liệu sai);
+//          riêng Google thêm "google" (Google lỗi) và "count" (không đọc/ghi được sổ đếm chữ).
 //
 // Cần 2 biến bí mật trên Cloudflare (không ghi trong code): AZURE_SPEECH_KEY và AZURE_SPEECH_REGION
-// (vùng của khóa, ví dụ "southeastasia"). Nằm sau cổng mật khẩu (functions/_middleware.js).
+// (vùng của khóa, ví dụ "southeastasia"); giọng Google cần GOOGLE_TTS_KEY + kho KV VI_TRI. Nằm sau cổng mật khẩu (functions/_middleware.js).
 
 import { UserError, json, readJsonBody } from "./save-book.js";
 import { MAX_TEXT, buildSsml, cleanText, findVoice } from "../../js/voice-helpers.js";
+import { speakGoogle } from "./google-tts.js";
 
 const OUTPUT_FORMAT = "audio-24khz-48kbitrate-mono-mp3";
 
@@ -38,12 +41,15 @@ function azureError(status) {
   return voiceError("azure", `Máy đọc Azure đang lỗi (mã ${status}), thử lại sau.`, 502);
 }
 
-// Phần chính, tách riêng để tools/check_voice.js thử được với Azure giả.
-export async function handleVoice(request, env, fetchFn = fetch) {
+// Phần chính, tách riêng để tools/check_voice.js và tools/check_google_tts.js thử được với Azure/Google giả.
+// opts (chỉ cho Google): { now, sleep } xem functions/api/google-tts.js.
+export async function handleVoice(request, env, fetchFn = fetch, opts = {}) {
   try {
     if (request.method !== "POST") throw voiceError("input", "Cách gọi không được hỗ trợ", 405);
     const url = new URL(request.url);
     const body = await readJsonBody(request, url); // chặn trang lạ + chỉ nhận JSON (giống Lưu sách)
+    // Giọng Google: đi đường riêng (khóa riêng, có đếm chữ)
+    if (findVoice(body?.voice)?.provider === "google") return await speakGoogle(readVoiceBody(body), env, fetchFn, opts);
     const key = String(env.AZURE_SPEECH_KEY ?? "").trim();
     const region = String(env.AZURE_SPEECH_REGION ?? "").trim().toLowerCase();
     if (!key || !region) {

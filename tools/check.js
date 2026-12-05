@@ -23,6 +23,8 @@
 // 19. Highlight + ghi chú trên trang đọc EPUB: máy chủ /api/highlights với kho KV giả, lưu trong máy khi chưa gắn kho / mất mạng (tools/check_highlight.js).
 // 20. Trang đọc EPUB -> thư viện: notes.json từ EPUB, "Cập nhật thư viện (n mới)", một nguồn ghi chú, 3 kiểu hỏi "Xóa khỏi kệ",
 //     xóa khỏi kệ bỏ cả highlight trong KV, trang truyện ghi "đoạn N" (tools/check_epub_library.js).
+// 21. Giọng Google dự phòng: máy chủ với Google + KV giả (đếm chữ, dừng ở 90%, cắt ≤ 4800 byte),
+//     trình phát tự đổi sang Google khi Azure hết lượt (tools/check_google_tts.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -41,6 +43,7 @@ import { checkLocation } from "./check_location.js";
 import { checkSettings } from "./check_settings.js";
 import { checkDangDoc } from "./check_dang_doc.js";
 import { checkVoice } from "./check_voice.js";
+import { checkGoogleTts } from "./check_google_tts.js";
 import { checkPosition } from "./check_position.js";
 import { checkDetail } from "./check_detail.js";
 import { checkPhim } from "./check_phim.js";
@@ -185,6 +188,7 @@ errors.push(...(await checkPlainTruyen()));
 errors.push(...(await checkSettings()));
 errors.push(...(await checkDangDoc()));
 errors.push(...(await checkVoice()));
+errors.push(...(await checkGoogleTts()));
 errors.push(...(await checkPosition()));
 errors.push(...(await checkStorage()));
 errors.push(...(await checkHighlight()));

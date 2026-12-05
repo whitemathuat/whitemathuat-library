@@ -16,13 +16,14 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 ## Cloudflare setup: DONE (checked 2026-12-05)
 - Production AND Preview have `AZURE_SPEECH_KEY` (secret), `AZURE_SPEECH_REGION = southeastasia`, KV `VI_TRI`, R2 `SACH_EPUB`. The user heard the Azure voice on the dev preview (book `me-muoi`).
 - Voices for Vietnamese books: HoàiMy, NamMinh (Azure's only 2 native vi-VN voices) + Emma and Evelyn "Multilingual" (English voices told to read Vietnamese, slight accent; user picked them, DECISIONS 33). Emma/Evelyn not yet heard in the app.
+- **Google voices (Step D part 1, DECISIONS 35) built on `dev`, NOT set up yet**: the user must create the Google Cloud project + API key (Text-to-Speech only) + 1 USD budget alert, and add secret `GOOGLE_TTS_KEY` to Cloudflare Production AND Preview, then redeploy. Until then Google voices answer "chưa được cài" and the Azure backup cannot switch. Real Google call never tested (no key on this PC).
 
 ## Next steps
-0. User tries the new speed box on the reader (DECISIONS 34: − / + by 0.05, quick 0.9–1.5). User tries Emma + Evelyn in the reader's voice menu. More native Vietnamese voices = Google (Step D, item 4).
+0. User tries the new speed box on the reader (DECISIONS 34: − / + by 0.05, quick 0.9–1.5). User tries Emma + Evelyn in the reader's voice menu.
 1. User tries DECISIONS 29 on the dev preview, on the shelf book: select words → Tô / Ghi chú → "Thêm vào thư viện" (check prefilled add page, save, wait 1–2 min, book page Annotation shows "đoạn N") → tô one more → "Cập nhật thư viện (1 mới)" → "Drop" (prefilled) → "Xóa khỏi kệ" (read the confirm) → upload the same EPUB again (same folder name): old highlights come back.
 2. User tries on the dev preview: "+ Thêm" → Truyện without a Kindle file (type title + author, cover) → library card "chưa có highlight", book page; edit it; add a Phim; set a truyện to Drop and back; delete a test book.
 3. Real phones (not testable by machine): listening with the screen locked on Android Chrome + iPhone Safari, lock-screen buttons, "Nghe tiếp" across devices. Known limits: iPhone usually no chapter buttons on the lock screen, may stop if Safari is closed; Android battery saver; seek bar is an estimate.
-4. "Đang đọc" Step D: Google Cloud TTS backup, usage counting (stop at 90%), 1 USD budget alert, usage table on Cài đặt.
+4. "Đang đọc" Step D: part 1 DONE (Google voices + automatic backup + exact Google count, stop at 90%, DECISIONS 35). User: Google Cloud setup (see above), then try the 4 Google voices on the dev preview. Part 2 next: Azure usage counting + usage table on Cài đặt (use `readGoogleUsage` from `js/usage-helpers.js`).
 5. `/len-mang` when the user wants.
 
 ## Things to remember

@@ -29,14 +29,19 @@ function checkHelpers(errors) {
 
   // Giọng
   expect("giọng tiếng Việt", v.voicesFor("vi").map((x) => x.id),
-    ["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural", "en-US-EmmaMultilingualNeural", "en-US-EvelynMultilingualNeural"]);
+    ["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural", "en-US-EmmaMultilingualNeural", "en-US-EvelynMultilingualNeural",
+      "vi-VN-Chirp3-HD-Aoede", "vi-VN-Chirp3-HD-Charon", "vi-VN-Wavenet-A", "vi-VN-Wavenet-B"]);
   expect("giọng tiếng Anh", v.voicesFor("en").length, 2);
   expect("giọng tiếng Trung", v.voicesFor("zh").length, 2);
   expect("ngôn ngữ lạ -> tiếng Việt", v.voicesFor("fr")[0].id, "vi-VN-HoaiMyNeural");
   for (const x of v.VOICES) {
     // Giọng thường: tên bắt đầu bằng ngôn ngữ của nó. Giọng đa ngôn ngữ: "speak" đúng ngôn ngữ đó.
     const okLang = x.speak ? x.speak.startsWith(x.lang) && x.id.includes("Multilingual") : x.id.startsWith(x.lang);
-    if (!/^[a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural$/.test(x.id) || !okLang) errors.push(`Giọng đọc: tên giọng lạ ${x.id}`);
+    // Azure: "...Neural"; Google: "vi-VN-Chirp3-HD-<Tên>" (kind chirp) hoặc "vi-VN-Wavenet-<chữ>" (kind wavenet)
+    const okName = x.provider === "azure" ? /^[a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural$/.test(x.id) && !x.kind
+      : x.provider === "google" && x.lang === "vi" && !x.speak &&
+        ((x.kind === "chirp" && /^vi-VN-Chirp3-HD-[A-Z][a-z]+$/.test(x.id)) || (x.kind === "wavenet" && /^vi-VN-Wavenet-[A-Z]$/.test(x.id)));
+    if (!okName || !okLang || !["f", "m"].includes(x.gender) || !x.label) errors.push(`Giọng đọc: tên giọng lạ ${x.id}`);
   }
   expect("tìm giọng lạ", v.findVoice("vi-VN-Fake"), null);
 
@@ -183,7 +188,8 @@ function checkPage(errors) {
 
 // ---------- 4. Trình phát với <audio> giả ----------
 // Thẻ <audio> giả: ghi lại các src đã đặt và số lần bị dừng; finish() = phát hết khúc.
-class FakeAudio extends EventTarget {
+// (Dùng lại trong tools/check_google_tts.js.)
+export class FakeAudio extends EventTarget {
   constructor() {
     super();
     Object.assign(this, { paused: true, ended: false, loop: false, readyState: 1, duration: 10, currentTime: 0, playbackRate: 1, defaultPlaybackRate: 1, pauses: 0, srcs: [] });
@@ -217,7 +223,7 @@ class FakeAudio extends EventTarget {
   }
 }
 
-const settle = async () => {
+export const settle = async () => {
   for (let n = 0; n < 6; n++) await new Promise((r) => setTimeout(r, 2));
 };
 

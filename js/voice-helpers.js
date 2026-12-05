@@ -6,17 +6,24 @@
 // (đoạn quá dài thì cắt ở cuối câu). Nhờ khúc bám theo đoạn văn, trang biết chắc
 // đang đọc đoạn nào; trong một khúc nhiều đoạn thì ước theo tỉ lệ số chữ.
 
-// Các giọng được phép (giọng "Neural" chính thức của Azure Speech).
+// Các giọng được phép. provider = nơi đọc: "azure" (Azure Speech, giọng "Neural" chính thức)
+// hoặc "google" (Google Cloud Text-to-Speech, chỉ cho sách tiếng Việt, bước D).
+// gender = "f" (nữ) / "m" (nam): dùng để chọn giọng Google dự phòng cùng giới khi Azure hết lượt.
+// kind (chỉ Google) = loại giọng, mỗi loại có phần miễn phí riêng (js/usage-helpers.js).
 // speak = giọng "đa ngôn ngữ" (gốc tiếng Anh) được bảo đọc bằng thứ tiếng này (hơi lơ lớ).
 export const VOICES = [
-  { id: "vi-VN-HoaiMyNeural", lang: "vi", label: "HoàiMy · nữ" },
-  { id: "vi-VN-NamMinhNeural", lang: "vi", label: "NamMinh · nam" },
-  { id: "en-US-EmmaMultilingualNeural", lang: "vi", speak: "vi-VN", label: "Emma · nữ (giọng Tây)" },
-  { id: "en-US-EvelynMultilingualNeural", lang: "vi", speak: "vi-VN", label: "Evelyn · nữ (giọng Tây)" },
-  { id: "en-US-AvaNeural", lang: "en", label: "Ava · nữ" },
-  { id: "en-US-AndrewNeural", lang: "en", label: "Andrew · nam" },
-  { id: "zh-CN-XiaoxiaoNeural", lang: "zh", label: "Xiaoxiao · nữ" },
-  { id: "zh-CN-YunxiNeural", lang: "zh", label: "Yunxi · nam" },
+  { id: "vi-VN-HoaiMyNeural", provider: "azure", lang: "vi", gender: "f", label: "HoàiMy · nữ" },
+  { id: "vi-VN-NamMinhNeural", provider: "azure", lang: "vi", gender: "m", label: "NamMinh · nam" },
+  { id: "en-US-EmmaMultilingualNeural", provider: "azure", lang: "vi", gender: "f", speak: "vi-VN", label: "Emma · nữ (giọng Tây)" },
+  { id: "en-US-EvelynMultilingualNeural", provider: "azure", lang: "vi", gender: "f", speak: "vi-VN", label: "Evelyn · nữ (giọng Tây)" },
+  { id: "vi-VN-Chirp3-HD-Aoede", provider: "google", kind: "chirp", lang: "vi", gender: "f", label: "Aoede · nữ (Google)" },
+  { id: "vi-VN-Chirp3-HD-Charon", provider: "google", kind: "chirp", lang: "vi", gender: "m", label: "Charon · nam (Google)" },
+  { id: "vi-VN-Wavenet-A", provider: "google", kind: "wavenet", lang: "vi", gender: "f", label: "WaveNet A · nữ (Google)" },
+  { id: "vi-VN-Wavenet-B", provider: "google", kind: "wavenet", lang: "vi", gender: "m", label: "WaveNet B · nam (Google)" },
+  { id: "en-US-AvaNeural", provider: "azure", lang: "en", gender: "f", label: "Ava · nữ" },
+  { id: "en-US-AndrewNeural", provider: "azure", lang: "en", gender: "m", label: "Andrew · nam" },
+  { id: "zh-CN-XiaoxiaoNeural", provider: "azure", lang: "zh", gender: "f", label: "Xiaoxiao · nữ" },
+  { id: "zh-CN-YunxiNeural", provider: "azure", lang: "zh", gender: "m", label: "Yunxi · nam" },
 ];
 
 // Giọng hợp với ngôn ngữ của sách (lạ -> tiếng Việt).
@@ -26,6 +33,14 @@ export function voicesFor(lang) {
 }
 
 export const findVoice = (id) => VOICES.find((v) => v.id === id) ?? null;
+
+// Giọng Google dự phòng cho một giọng Azure (cùng ngôn ngữ, cùng giới; Chirp 3 HD trước, rồi WaveNet).
+// Chỉ sách tiếng Việt có giọng Google; giọng khác (hoặc chính giọng Google) -> danh sách rỗng.
+export function backupVoices(id) {
+  const v = findVoice(id);
+  if (!v || v.provider !== "azure") return [];
+  return VOICES.filter((g) => g.provider === "google" && g.lang === v.lang && g.gender === v.gender).map((g) => g.id);
+}
 
 // Tốc độ nghe (đổi bằng audio.playbackRate trên máy, không phải hỏi lại Azure).
 // Chỉnh bằng nút − / + (mỗi bước 0.05, từ 0.5× đến 2.5×) hoặc các nút nhanh SPEED_PRESETS.

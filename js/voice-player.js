@@ -13,7 +13,10 @@
 //   host.chapterCount(), host.chapterTitle(i), host.paragraphs(i) -> Promise<[{ text, heading }]>,
 //   host.showChapter(i) -> hiện chương i trên trang (trang sẽ gọi lại player.chapterShown(i)).
 // events: onPara(i) đoạn đang đọc (-1 = tên chương), onState({ playing, loading }), onMessage(text).
-import { makeChunks, paraAtTime, silentMp3 } from "./voice-helpers.js";
+// Dự phòng (bước D): giọng Azure tiếng Việt báo "hết lượt" (quota) hai lần -> tự đổi sang giọng Google
+// cùng giới (js/voice-helpers.js backupVoices), đọc tiếp đúng khúc đó, hiện một dòng nhắc nhỏ.
+// Giọng người dùng chọn vẫn giữ nguyên (state().voice), lần sau mở trang lại thử Azure trước.
+import { makeChunks, paraAtTime, silentMp3, findVoice, backupVoices } from "./voice-helpers.js";
 
 export class VoiceError extends Error {
   constructor(code, message) {
@@ -39,14 +42,16 @@ export async function fetchVoice(text, voice) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio = fetchVoice }) {
+// sleep = hàm chờ (bài kiểm tra thay bằng chờ ngắn cho nhanh).
+export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio = fetchVoice, sleep = wait }) {
   const st = {
     chapter: 0, // chương đang nghe (đếm từ 0)
     para: 0, // đoạn đang nghe (data-i); bước C lưu cặp (chapter, para) để nghe tiếp trên máy khác
     chunks: [], // các khúc của lần nghe hiện tại
     k: -1, // khúc đang phát (hoặc đang tải)
     inAudio: null, // khúc đã nằm trong <audio> (null = chưa có, hoặc chỉ là tiếng im lặng mở khóa)
-    voice,
+    voice, // giọng người dùng chọn
+    backup: null, // giọng Google đang thay cho giọng Azure hết lượt (null = không)
     rate,
     want: false, // người dùng muốn đang phát
     loading: false,
@@ -66,7 +71,11 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     audio.pause();
   }
 
-  const keyOf = (chunk) => `${st.voice}\n${chunk.text}`;
+  const activeVoice = () => st.backup ?? st.voice; // giọng thật sự đang đọc
+  const keyOf = (chunk) => `${activeVoice()}\n${chunk.text}`;
+  // Dòng nhắc khi đang đọc bằng giọng dự phòng, ví dụ "… bằng giọng Aoede của Google."
+  const backupNote = () => `Azure hết lượt, đang đọc bằng giọng ${findVoice(st.backup).label.split(" · ")[0]} của Google.`;
+  let googleQueue = Promise.resolve(); // hỏi Google lần lượt từng khúc (để máy chủ đếm chữ không bị lẫn)
   const setState = (patch) => {
     Object.assign(st, patch);
     events.onState({ playing: st.want, loading: st.loading });
@@ -81,7 +90,14 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
   function audioUrl(chunk) {
     const key = keyOf(chunk);
     if (!cache.has(key)) {
-      const p = fetchAudio(chunk.text, st.voice);
+      const voice = activeVoice();
+      let p;
+      if (findVoice(voice)?.provider === "google") {
+        // Giọng Google: chờ khúc trước xong mới hỏi khúc sau. Máy chủ đọc sổ đếm rồi ghi lại;
+        // hai lần hỏi cùng lúc có thể cùng đọc một con số và đếm thiếu.
+        p = googleQueue.then(() => fetchAudio(chunk.text, voice));
+        googleQueue = p.catch(() => {});
+      } else p = fetchAudio(chunk.text, voice);
       cache.set(key, p);
       p.then(() => cache.get(key) === p && ready.add(key), () => cache.delete(key));
     }
@@ -131,17 +147,44 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
   // Đợi thẻ <audio> biết độ dài khúc (để tua tới giây nào đó).
   const metadata = () => (audio.readyState >= 1 ? Promise.resolve() : new Promise((r) => audio.addEventListener("loadedmetadata", r, { once: true })));
 
-  // Hết lượt (429): có thể chỉ vì gọi dồn dập (giới hạn ~20 lần/phút) -> thử lại một lần sau 8 giây.
+  // Hết lượt (429): có thể chỉ vì gọi dồn dập (Azure miễn phí ~20 lần/phút) -> thử lại một lần.
+  // Giọng Azure có giọng Google dự phòng (sách tiếng Việt): thử lại sau 3 giây, vẫn hết lượt -> đổi sang Google.
+  // Giọng khác: thử lại sau 8 giây như trước. Giọng Google tự chọn mà từ chối (đã tới 90%): báo luôn.
   async function urlWithRetry(chunk, token) {
     try {
       return await audioUrl(chunk);
     } catch (e) {
       if (e.code !== "quota" || token !== st.token) throw e;
+      const backups = backupVoices(st.voice);
+      // Đang dùng giọng dự phòng mà nó cũng tới 90% -> thử giọng dự phòng kế tiếp (Chirp -> WaveNet)
+      if (st.backup) return useBackup(chunk, token, backups.slice(backups.indexOf(st.backup) + 1), e);
+      if (findVoice(st.voice)?.provider === "google") throw e;
       events.onMessage("Máy đọc đang bận, thử lại sau vài giây…");
-      await wait(8000);
+      await sleep(backups.length ? 3000 : 8000);
       if (token !== st.token) throw e;
-      return audioUrl(chunk);
+      try {
+        return await audioUrl(chunk);
+      } catch (again) {
+        if (again.code !== "quota" || token !== st.token) throw again;
+        return useBackup(chunk, token, backups, again);
+      }
     }
+  }
+
+  // Đọc khúc bằng lần lượt các giọng Google dự phòng; không giọng nào được -> báo lời của giọng cuối, bỏ dự phòng.
+  async function useBackup(chunk, token, list, err) {
+    for (const id of list) {
+      st.backup = id;
+      events.onMessage(backupNote());
+      try {
+        return await audioUrl(chunk);
+      } catch (e) {
+        err = e;
+        if (token !== st.token || e.code !== "quota") break;
+      }
+    }
+    st.backup = null; // lần phát sau lại thử giọng Azure trước
+    throw err;
   }
 
   // Cho khúc k vào <audio> và phát. at = giây bắt đầu; fromEnd = lùi bao nhiêu giây tính từ cuối khúc.
@@ -162,7 +205,7 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
       return;
     }
     if (token !== st.token) return;
-    events.onMessage("");
+    events.onMessage(st.backup ? backupNote() : "");
     audio.loop = false;
     audio.src = url;
     st.inAudio = chunk;
@@ -314,6 +357,7 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     // Đổi giọng: bỏ hết file của giọng cũ; đang nghe thì đọc lại từ đoạn hiện tại.
     setVoice(voice) {
       st.voice = voice;
+      st.backup = null;
       st.token++;
       hush();
       prune([]);
