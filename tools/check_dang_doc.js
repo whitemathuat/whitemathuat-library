@@ -119,7 +119,7 @@ function checkPagesAndShelf(errors) {
   for (const id of ["upload-toggle", "upload", "epub-file", "epub-lang", "epub-save", "shelf-books"]) {
     if (!shelfHtml.includes(`id="${id}"`)) errors.push(`Trang kệ thiếu phần #${id}`);
   }
-  for (const id of ["reader", "chapter-list", "chapter-text", "prev", "next", "remove", "shelf-books"]) {
+  for (const id of ["reader", "chapter-list", "chapter-text", "prev", "next", "remove", "change-lang", "lang-select", "lang-save", "shelf-books"]) {
     if (!readerHtml.includes(`id="${id}"`)) errors.push(`Trang đọc thiếu phần #${id}`);
   }
   // Menu: "Đang đọc" là link thật ở mọi trang chính, và được gạch chân ở trang của nó
@@ -165,6 +165,8 @@ function checkPagesAndShelf(errors) {
 }
 
 // ---------- 4. Máy chủ với GitHub giả ----------
+// info.json của sách đã có trên kệ (GitHub giả trả về)
+const OLD_INFO = { title: "Mùa mưa", author: "Tô Hoài", lang: "vi", added: "01/12/2026", cover: "cover.jpg" };
 // existing = các thư mục đã có trên kệ (dang-doc/<slug>)
 function fakeGithub(existing = []) {
   const calls = [];
@@ -176,7 +178,7 @@ function fakeGithub(existing = []) {
     const dir = opts.method === "GET" && p.match(/^\/contents\/dang-doc\/([^/?]+)(\/info\.json)?\?/);
     if (dir) {
       if (!existing.includes(dir[1])) return reply({ message: "Not Found" }, 404);
-      if (dir[2]) return reply({ content: "" });
+      if (dir[2]) return reply({ content: Buffer.from(JSON.stringify(OLD_INFO)).toString("base64") });
       return reply(["book.epub", "info.json", "cover.jpg"].map((n) => ({ type: "file", path: `dang-doc/${dir[1]}/${n}` })));
     }
     if (opts.method === "GET" && p.startsWith("/git/ref/heads/")) return reply({ object: { sha: "cha" } });
@@ -244,6 +246,9 @@ async function checkServer(errors) {
     ["trùng sách đã có", good, { github: fakeGithub(["mua-mua"]) }, 409],
     ["trang khác gửi thay", good, { headers: { Origin: "https://trang-la.com" } }, 403],
     ["xóa sách không có", { slug: "khong-co", delete: true }, {}, 404],
+    ["đổi ngôn ngữ sách không có", { slug: "khong-co", setLang: "en" }, {}, 404],
+    ["đổi sang ngôn ngữ lạ", { slug: "mua-mua", setLang: "fr" }, { github: fakeGithub(["mua-mua"]) }, 400],
+    ["đổi ngôn ngữ, tên thư mục kiểu ../", { slug: "../functions", setLang: "en" }, {}, 400],
   ];
   for (const [name, body, opts, want] of badSaves) {
     const r = await save(body, opts);
@@ -270,6 +275,15 @@ async function checkServer(errors) {
   expect("xóa sách", del.status, 200);
   const delTree = del.calls.find((c) => c.path === "/git/trees")?.body?.tree ?? [];
   expect("xóa sách: bỏ cả 3 file", delTree.filter((t) => t.sha === null).length, 3);
+
+  // Đổi ngôn ngữ: một commit chỉ sửa info.json, giữ nguyên tên, tác giả, ngày thêm, bìa
+  const lang = await save({ slug: "mua-mua", setLang: "zh" }, { github: fakeGithub(["mua-mua"]) });
+  expect("đổi ngôn ngữ", lang.status, 200);
+  const langTree = lang.calls.find((c) => c.path === "/git/trees")?.body?.tree ?? [];
+  expect("đổi ngôn ngữ: chỉ sửa info.json", langTree.map((t) => t.path).join(","), "dang-doc/mua-mua/info.json");
+  const langBlob = lang.calls.find((c) => c.path === "/git/blobs");
+  const newInfo = langBlob ? JSON.parse(JSON.parse(langBlob.raw).content) : {};
+  expect("đổi ngôn ngữ: info.json mới", JSON.stringify(newInfo), JSON.stringify({ ...OLD_INFO, lang: "zh" }));
 }
 
 export async function checkDangDoc() {

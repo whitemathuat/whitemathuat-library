@@ -29,7 +29,23 @@
       <summary>Mục lục · <span id="chapter-count">0</span> chương</summary>
       <ol id="chapter-list"></ol>
     </details>
-    <button class="remove" type="button" id="remove" hidden>Xóa khỏi kệ</button>
+    <div class="side-actions" id="side-actions" hidden>
+      <button class="side-link" type="button" id="change-lang">Đổi ngôn ngữ</button>
+      <button class="side-link" type="button" id="remove">Xóa khỏi kệ</button>
+    </div>
+    <!-- Đổi ngôn ngữ (nếu lúc tải lên chọn sai): đổi luôn danh sách giọng đọc -->
+    <div class="paper confirm" id="lang-box" hidden>
+      <label class="field" for="lang-select">Ngôn ngữ của sách</label>
+      <select id="lang-select">
+        <option value="vi">Tiếng Việt</option>
+        <option value="en">Tiếng Anh</option>
+        <option value="zh">Tiếng Trung</option>
+      </select>
+      <div class="confirm-buttons">
+        <button type="button" class="primary" id="lang-save">Lưu</button>
+        <button type="button" id="lang-cancel">Thôi</button>
+      </div>
+    </div>
     <div class="paper confirm" id="confirm" hidden>
       <p id="confirm-text"></p>
       <div class="confirm-buttons">

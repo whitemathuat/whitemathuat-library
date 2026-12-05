@@ -5,6 +5,7 @@
 //   POST /api/save-reading -> thêm sách:
 //     { slug, title, author, lang: "vi"|"en"|"zh", blob: "<sha từ /api/upload-epub>", cover: "base64 JPEG" (không bắt buộc) }
 //   POST /api/save-reading -> xóa sách khỏi kệ: { slug, delete: true }
+//   POST /api/save-reading -> đổi ngôn ngữ (lúc tải lên chọn sai): { slug, setLang: "vi"|"en"|"zh" }
 // Cùng luật, cùng chìa khóa GITHUB_TOKEN với functions/api/save-book.js.
 
 import { UserError, json, branchForHost, github, commitFiles, readJsonBody, todayVN, checkSlug, listFiles } from "./save-book.js";
@@ -49,6 +50,27 @@ export function readingFiles(body, today) {
   return { slug, dir, files };
 }
 
+// Đổi ngôn ngữ trong info.json đang có trên GitHub, giữ nguyên mọi thứ khác. Trả về mã commit.
+async function changeLang(fetchFn, token, branch, body) {
+  const slug = checkSlug(body);
+  if (!LANGS.includes(body.setLang)) throw new UserError("Ngôn ngữ phải là Việt, Anh hoặc Trung");
+  const filePath = `dang-doc/${slug}/info.json`;
+  const file = await github(fetchFn, token, "GET", `/contents/${filePath}?ref=${branch}`);
+  if (!file) throw new UserError(`Kệ không có sách “${slug}”`, 404);
+  let info;
+  try {
+    // GitHub gửi file dạng base64; giải mã ra chữ UTF-8 (tên sách có dấu)
+    const bytes = Uint8Array.from(atob(String(file.content ?? "").replace(/\s/g, "")), (c) => c.charCodeAt(0));
+    info = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    info = null;
+  }
+  if (!info || typeof info !== "object" || !info.title) throw new UserError("Thông tin sách (info.json) bị hỏng", 500);
+  info.lang = body.setLang;
+  const files = [{ path: filePath, content: `${JSON.stringify(info, null, 2)}\n`, encoding: "utf-8" }];
+  return commitFiles(fetchFn, token, branch, `Website: set language of reading book ${slug} to ${body.setLang}`, files);
+}
+
 // Phần chính, tách riêng để tools/check_dang_doc.js thử được với GitHub giả.
 export async function handleReading(request, env, fetchFn = fetch) {
   try {
@@ -68,6 +90,11 @@ export async function handleReading(request, env, fetchFn = fetch) {
       const files = paths.map((path) => ({ path, delete: true }));
       const sha = await commitFiles(fetchFn, token, branch, `Website: remove reading book ${slug}`, files);
       return json({ ok: true, message: "Đã xóa. Kệ sẽ cập nhật sau khoảng 1–2 phút.", branch, commit: sha });
+    }
+
+    if (body?.setLang !== undefined) {
+      const sha = await changeLang(fetchFn, token, branch, body);
+      return json({ ok: true, message: "Đã đổi ngôn ngữ. Kệ sẽ cập nhật sau khoảng 1–2 phút.", branch, commit: sha });
     }
 
     const { slug, dir, files } = readingFiles(body, todayVN());

@@ -27,11 +27,26 @@ function showMessage(text, kind = "") {
   $("message").className = `message ${kind}`;
 }
 
+// Ngôn ngữ vừa đổi trên máy này: kệ dựng lại trang sau 1–2 phút, trong lúc chờ thì nhớ tạm ở đây
+// để mở lại trang vẫn đúng. Trang đã có ngôn ngữ mới thì bỏ ghi nhớ.
+const langKey = `dang-doc:lang:${params.slug}`;
+function applyPendingLang() {
+  const pending = localStorage.getItem(langKey);
+  if (!pending) return;
+  if (pending === info.lang || !LANG_LABELS[pending]) localStorage.removeItem(langKey);
+  else info.lang = pending;
+}
+
+// Dòng nhỏ dưới tên sách: tác giả · ngôn ngữ
+function renderMeta() {
+  $("book-meta").textContent = [info.author, LANG_LABELS[info.lang]].filter(Boolean).join(" · ");
+}
+
 // Đầu trang: bìa, tên, tác giả · ngôn ngữ
 function renderHead() {
   document.title = `${info.title} - white đọc gây`;
   $("book-title").textContent = info.title;
-  $("book-meta").textContent = [info.author, LANG_LABELS[info.lang]].filter(Boolean).join(" · ");
+  renderMeta();
   const box = $("book-cover");
   if (info.cover) {
     const img = document.createElement("img");
@@ -116,29 +131,67 @@ async function showChapter(i, scroll) {
 $("prev").addEventListener("click", () => showChapter(reader.chapter - 1, true));
 $("next").addEventListener("click", () => showChapter(reader.chapter + 1, true));
 
+// Gửi một yêu cầu lưu lên máy chủ (functions/api/save-reading.js), trả về câu trả lời hoặc báo lỗi.
+async function saveReading(body) {
+  const res = await fetch("../api/save-reading", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const reply = await res.json().catch(() => ({}));
+  if (!res.ok || !reply.ok) throw new Error(reply.message || `Máy chủ trả lỗi ${res.status}`);
+  return reply;
+}
+
+// Mở một hộp nhỏ dưới hai nút (hộp đổi ngôn ngữ hoặc hộp hỏi xóa); null = đóng hết.
+function openBox(id) {
+  $("lang-box").hidden = id !== "lang-box";
+  $("confirm").hidden = id !== "confirm";
+  $("side-actions").hidden = Boolean(id);
+}
+
+// ---------- Đổi ngôn ngữ (nếu lúc tải lên chọn sai) ----------
+$("change-lang").addEventListener("click", () => {
+  $("lang-select").value = info.lang;
+  openBox("lang-box");
+});
+$("lang-cancel").addEventListener("click", () => openBox(null));
+$("lang-save").addEventListener("click", async () => {
+  const lang = $("lang-select").value;
+  if (lang === info.lang) return openBox(null);
+  $("lang-save").disabled = true;
+  $("lang-cancel").disabled = true;
+  showMessage("Đang lưu ngôn ngữ mới, chờ chút…");
+  try {
+    await saveReading({ slug: info.slug, setLang: lang });
+    localStorage.setItem(langKey, lang);
+    info.lang = lang;
+    renderMeta();
+    $("chapter-text").lang = lang;
+    reader.voice?.setLanguage(lang);
+    openBox(null);
+    showMessage(`Đã đổi sang ${LANG_LABELS[lang]}, giọng đọc đã đổi theo.`, "ok");
+  } catch (err) {
+    showMessage(`Chưa đổi được: ${err.message}`, "error");
+  }
+  $("lang-save").disabled = false;
+  $("lang-cancel").disabled = false;
+});
+
 // ---------- Xóa khỏi kệ (hỏi lại trước) ----------
 $("remove").addEventListener("click", () => {
   $("confirm-text").textContent = `Xóa hẳn “${info.title}” khỏi kệ? Mất cả file EPUB.`;
-  $("confirm").hidden = false;
-  $("remove").hidden = true;
+  openBox("confirm");
 });
-$("confirm-no").addEventListener("click", () => {
-  $("confirm").hidden = true;
-  $("remove").hidden = false;
-});
+$("confirm-no").addEventListener("click", () => openBox(null));
 $("confirm-yes").addEventListener("click", async () => {
   $("confirm-yes").disabled = true;
   $("confirm-no").disabled = true;
   showMessage("Đang xóa trên GitHub, chờ chút…");
   try {
-    const res = await fetch("../api/save-reading", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug: info.slug, delete: true }),
-    });
-    const reply = await res.json().catch(() => ({}));
-    if (!res.ok || !reply.ok) throw new Error(reply.message || `Máy chủ trả lỗi ${res.status}`);
+    const reply = await saveReading({ slug: info.slug, delete: true });
     sync.forget();
+    localStorage.removeItem(langKey);
     $("confirm").hidden = true;
     showMessage(reply.message, "ok");
   } catch (err) {
@@ -154,9 +207,10 @@ async function start() {
     showMessage("Không thấy cuốn sách này trên kệ (có thể vừa bị xóa).", "error");
     return;
   }
+  applyPendingLang();
   renderHead();
   $("reader").hidden = false;
-  $("remove").hidden = false;
+  $("side-actions").hidden = false;
   $("toc").open = !matchMedia("(max-width: 760px)").matches; // máy tính: mở sẵn mục lục
   $("chapter-num").textContent = "Đang tải sách…";
   try {
@@ -168,8 +222,7 @@ async function start() {
     showMessage(`Không mở được sách: ${err.message}`, "error");
     return;
   }
-  const lang = { vi: "vi", en: "en", zh: "zh" }[info.lang];
-  if (lang) $("chapter-text").lang = lang; // để trình duyệt chọn đúng kiểu chữ (nhất là tiếng Trung)
+  $("chapter-text").lang = info.lang; // để trình duyệt chọn đúng kiểu chữ (nhất là tiếng Trung)
   renderToc();
   const host = {
     chapterCount: () => reader.epub.chapters.length,

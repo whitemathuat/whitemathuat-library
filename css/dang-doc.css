@@ -59,7 +59,10 @@
 /* ---------- Trang đọc ---------- */
 .offline { padding: 18px 20px; }
 .reader-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
-.reader-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 16px; }
+/* Cột trái dính khi cuộn chữ; nếu dài hơn màn hình (mục lục mở, hộp xác nhận) thì tự cuộn riêng để luôn tới được nút cuối */
+.reader-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 16px;
+  max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; padding: 4px; margin: -4px; }
+.reader-side > * { flex-shrink: 0; }
 .back { font: 500 11px var(--mono); letter-spacing: 2px; text-transform: uppercase; opacity: .85; }
 .back:hover { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
 .book-head { display: flex; gap: 12px; align-items: flex-end; }
@@ -83,9 +86,16 @@
 .toc-flash { animation: toc-flash 1.2s ease-out; }
 @keyframes toc-flash { 0%, 30% { box-shadow: 0 0 0 3px var(--navy); } 100% { box-shadow: 0 0 0 3px transparent; } }
 
-/* Xóa khỏi kệ: nút chữ nhỏ, hỏi lại trước */
-.remove { align-self: flex-start; padding: 4px 0; border: 0; background: none; color: inherit; opacity: .7; cursor: pointer; font: 400 12px var(--mono); text-decoration: underline; text-underline-offset: 4px; }
-.remove:hover { opacity: 1; }
+/* Đổi ngôn ngữ, Xóa khỏi kệ: nút chữ nhỏ, mở một hộp nhỏ bên dưới */
+.side-actions { display: flex; flex-wrap: wrap; gap: 18px; }
+.side-actions[hidden] { display: none; }
+.side-link { padding: 4px 0; border: 0; background: none; color: inherit; opacity: .7; cursor: pointer; font: 400 12px var(--mono); text-decoration: underline; text-underline-offset: 4px; }
+.side-link:hover { opacity: 1; }
+#lang-box { display: flex; flex-direction: column; gap: 6px; }
+#lang-box[hidden] { display: none; }
+#lang-box select { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: 400 14px var(--sans); }
+.confirm-buttons .primary { border-color: var(--navy); background: var(--navy); color: var(--paper); }
+.confirm-buttons button:disabled { opacity: .5; cursor: default; }
 .confirm { padding: 14px 16px; font: 500 14px/1.5 var(--sans); }
 .confirm-buttons { display: flex; gap: 10px; margin-top: 10px; }
 .confirm-buttons button { min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 99px; background: var(--paper); color: var(--ink); cursor: pointer; font: 500 13px var(--sans); }
@@ -162,7 +172,7 @@
   .shelf-title { font-size: 13px; }
   .shelf-meta { font-size: 10px; }
   .reader-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .reader-side { position: static; }
+  .reader-side { position: static; max-height: none; overflow: visible; }
   .chapter { padding: 22px 18px; border-radius: 16px; }
   .chapter h2 { font-size: 32px; }
   .para { font-size: 16px; }
