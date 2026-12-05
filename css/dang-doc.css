@@ -1,6 +1,7 @@
 /* Trang "Đang đọc" (kiểu 2a): kệ sách EPUB (dang-doc/index.html) và trang đọc (dang-doc/doc.html).
    Màu lấy từ theme.css. Kệ: tiêu đề lớn, khung "Tải EPUB", lưới bìa 2:3.
-   Trang đọc: cột trái (bìa, tên, mục lục), bên phải tờ giấy chứa chữ của chương. */
+   Trang đọc: cột trái (bìa, tên, mục lục), bên phải tờ giấy chứa chữ của chương và trình phát giọng đọc
+   (máy tính: dính ở đáy cột chữ; điện thoại: thanh navy dưới cùng màn hình). */
 
 .shelf, .reader { max-width: 1180px; margin: 0 auto; padding: 30px 24px 20px; }
 
@@ -92,13 +93,55 @@
 .chapter-num { font: 400 11px var(--mono); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
 .chapter h2 { margin: 2px 0 18px; font: 600 40px/1.1 var(--tall); color: var(--navy); overflow-wrap: anywhere; }
 .chapter-text { max-width: 680px; }
-.para { margin: 0 0 .9em; font: 400 17px/1.75 var(--sans); overflow-wrap: anywhere; }
+.listen-hint { margin: -12px 0 14px; font: italic 500 13px var(--hand); color: var(--muted); }
+/* Mỗi đoạn bấm được để nghe từ đó; đoạn đang nghe tô vàng, đoạn đã nghe chữ nhạt */
+.para { margin: 0 -12px .5em; padding: 4px 12px; border-radius: 10px; font: 400 17px/1.75 var(--sans); overflow-wrap: anywhere; cursor: pointer; transition: background .3s, color .3s; }
+.para:hover { background: var(--paper-hover); }
+.listening .para.speaking { background: var(--yellow); }
+.listening .para.heard { color: var(--muted); }
+.listening #chapter-title.speaking { background: var(--yellow); border-radius: 10px; box-shadow: 0 0 0 6px var(--yellow); }
 .para.heading { margin-top: 1.2em; font: 600 24px/1.2 var(--tall); color: var(--navy); }
 .para-empty { font: italic 500 15px var(--hand); color: var(--muted); }
 .chapter-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 28px; padding-top: 18px; border-top: 1px dashed var(--line); }
 .chapter-nav button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--navy); color: var(--text); cursor: pointer; font: 500 14px var(--sans); }
 .chapter-nav button:hover { background: var(--navy-hover); }
 .chapter-nav button:disabled { visibility: hidden; }
+
+/* ---------- Trình phát giọng đọc ---------- */
+.reader-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.player { position: sticky; bottom: 12px; z-index: 5; display: grid; grid-template-columns: auto auto; grid-template-areas: "progress progress" "controls options" "msg msg";
+  justify-content: space-between; align-items: center; gap: 8px 18px; padding: 14px 20px 12px; border-radius: 20px; background: var(--navy); color: var(--text); box-shadow: var(--shadow); }
+.player button, .player select { font: inherit; color: inherit; cursor: pointer; }
+.pl-progress { grid-area: progress; min-width: 0; }
+.pl-bar { height: 4px; border-radius: 2px; background: rgba(251, 246, 234, .25); }
+.pl-bar span { display: block; width: 0; height: 4px; border-radius: 2px; background: var(--yellow); transition: width .4s; }
+.pl-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; font: 400 11px var(--mono); opacity: .85; }
+.pl-controls { grid-area: controls; display: flex; align-items: center; gap: 2px; }
+.pl-icon { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; }
+.pl-icon:hover:not(:disabled) { background: rgba(251, 246, 234, .12); }
+.pl-icon:disabled { opacity: .35; cursor: default; }
+.pl-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.pl-skip svg { width: 28px; height: 28px; stroke-width: 1.4; }
+.pl-skip span { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -42%); font: 400 8px var(--mono); }
+.pl-play { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 4px; border: 0; border-radius: 50%; background: var(--paper); color: var(--navy) !important; }
+.pl-play:hover { background: #fff; }
+.pl-play svg { width: 22px; height: 22px; fill: currentColor; }
+.pl-play .i-pause, .player.playing .pl-play .i-play { display: none; }
+.player.playing .pl-play .i-pause { display: block; }
+.player.loading .pl-play { animation: pl-wait 1.2s ease-in-out infinite; } /* đang chờ máy đọc: nút thở nhẹ */
+@keyframes pl-wait { 50% { opacity: .55; } }
+.pl-options { grid-area: options; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.pl-pill { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid rgba(251, 246, 234, .4); border-radius: 99px; background: transparent; font: 500 13px var(--sans); }
+.pl-pill:hover, .pl-voice:focus-within { border-color: var(--text); }
+.pl-speed { font: 400 13px var(--mono) !important; }
+.pl-voice svg { flex: 0 0 16px; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.pl-voice select { min-width: 0; border: 0; background: transparent; font: 500 13px var(--sans) !important; outline: none; }
+.pl-voice option { color: var(--ink); background: var(--paper); }
+.pl-chapters { border: 0; background: var(--pink); color: var(--ink) !important; }
+.pl-chapters:hover { background: #ea9dbc; }
+.pl-msg { grid-area: msg; font: italic 500 13px/1.5 var(--hand); color: var(--yellow); }
+.pl-msg:empty { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- Điện thoại ---------- */
 @media (max-width: 760px) {
@@ -114,4 +157,16 @@
   .chapter { padding: 22px 18px; border-radius: 16px; }
   .chapter h2 { font-size: 32px; }
   .para { font-size: 16px; }
+  /* Trình phát: thanh dưới cùng màn hình, chữ chừa chỗ để không bị che */
+  body:has(#player) { padding-bottom: 215px; }
+  .player { position: fixed; left: 0; right: 0; bottom: 0; grid-template-columns: minmax(0, 1fr); grid-template-areas: "progress" "controls" "options" "msg";
+    gap: 10px; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; box-shadow: 0 -10px 30px rgba(29, 53, 134, .22); }
+  .pl-controls { justify-content: space-between; }
+  .pl-play { width: 64px; height: 64px; }
+  .pl-play svg { width: 26px; height: 26px; }
+  .pl-skip svg { width: 30px; height: 30px; }
+  .pl-options { min-width: 0; flex-wrap: nowrap; justify-content: stretch; }
+  .pl-pill { min-height: 44px; }
+  .pl-voice { flex: 1 1 auto; min-width: 0; }
+  .pl-voice select { flex: 1 1 auto; text-overflow: ellipsis; }
 }

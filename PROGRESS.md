@@ -24,14 +24,14 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 - Truyện + phim (2026-12-05): only these two (Anime/Manga/Game shelves removed). Design chosen = DECISIONS 22 (mockups in `docs/design-truyen-phim/`); nothing built yet.
 
 - "Đang đọc" listening page (DECISIONS 20, plan + design OK'd 2026-12-05). 4 steps, one plan each:
-  - Step A DONE on `dev` (DECISIONS 21): menu "Đang đọc" → shelf `dang-doc/index.html` ("↑ Tải EPUB": file + language, preview of title/author/chapters/cover, "Lưu lên kệ"); click a book → `dang-doc/doc.html?sach=<slug>` (chapter list + chapter text, prev/next, "Xóa khỏi kệ"). Checked by machine (fake GitHub, desktop + 375 px screenshots with test EPUBs); a real upload on the dev preview not yet tried. Shelf is empty for now.
-  - Step B: player with Microsoft Edge voices streamed by a Cloudflare Function: play/pause, ±15 s, speed 0.75–2×, previous/next chapter, chapter list, voice pick, tap a paragraph to listen from it, highlight the current paragraph; next chapter fetched ahead.
-  - Step C: lock-screen playback and controls (Media Session) on Android + iPhone, auto next chapter, remember position on all devices.
-  - Step D: backup voice sources (Azure, Google Cloud, Gemini, Cloudflare Workers AI, browser) with usage counting (stop at 90%) and a usage table on the Cài đặt page; step-by-step guide for the user to make each key (never in chat).
+  - Step A DONE on `dev` (DECISIONS 21): shelf `dang-doc/index.html` ("↑ Tải EPUB") + reader `dang-doc/doc.html?sach=<slug>`. Checked by machine; a real upload on the dev preview not yet tried. Shelf is empty for now.
+  - Step B DONE on `dev` (DECISIONS 23): player under the chapter (phone: bar at the bottom): play/pause, ±15 s, speed 0.75–2×, previous/next chapter, "Chương", voice per book language, tap a paragraph to listen from it, current paragraph highlighted and kept in view, goes on to the next chapter. Voice = official Azure Speech F0 (Edge voices dropped, DECISIONS 20). Checked by machine with a fake voice server (desktop + 375 px). **Waiting for the user:** make an Azure Speech key (free F0) and set 2 Cloudflare secrets `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` for Production AND Preview (guide step by step; never in chat), then a new dev deployment; until then the player says the voice is not set up yet.
+  - Step C next: lock-screen playback + controls (Media Session) on Android + iPhone, auto next chapter while locked, remember position on all devices.
+  - Step D: Google Cloud TTS as backup, usage counting (stop at 90%), 1 USD budget alert, usage table on the Cài đặt page.
 
 ## Next steps
 0. User picks how to split Truyện / Phim; then plan + build it.
-0b. User tries Step A on the dev preview: upload a real EPUB (Vietnamese; a big one near 25 MB too), wait 1–2 min, open it, switch chapters, try "Xóa khỏi kệ" on a test book. Then "Đang đọc" steps B → D, in order.
+0b. User tries Step A on the dev preview: upload a real EPUB (Vietnamese; a big one near 25 MB too), wait 1–2 min, open it, switch chapters, try "Xóa khỏi kệ" on a test book. Then Step B: user makes the Azure key + sets the 2 secrets (Claude guides), listens on a phone. Then Step C, then D.
 1. User tries adding (3a+3b), editing (3c) and deleting (DECISIONS 15) a book on the dev preview, the sort buttons and the "Cài đặt" page (switch off, then open a book on another device after 1–2 min) (real phone: two-finger zoom was not tested by machine; a real save of an edit and a real delete were not tested; delete a test book, e.g. add one first).
 2. `/len-mang` when the user wants.
 

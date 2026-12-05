@@ -6,6 +6,7 @@
     "build": "node tools/build_all.js",
     "check": "node tools/check.js",
     "parse": "node tools/parse_notebook.js",
-    "covers": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/shrink_covers.ps1"
+    "covers": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/shrink_covers.ps1",
+    "try-voice": "node tools/try_voice.js"
   }
 }

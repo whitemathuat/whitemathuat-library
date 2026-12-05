@@ -1,0 +1,120 @@
+// Phần tính toán của giọng đọc ("Đang đọc", bước B), không đụng tới trang web (DOM).
+// Dùng chung ở 3 chỗ: máy chủ (functions/api/voice.js), trình phát (js/voice-player.js)
+// và bài kiểm tra (tools/check_voice.js).
+//
+// Cách chia chữ: mỗi lần hỏi Azure là một "khúc" gồm một hoặc vài đoạn văn liền nhau
+// (đoạn quá dài thì cắt ở cuối câu). Nhờ khúc bám theo đoạn văn, trang biết chắc
+// đang đọc đoạn nào; trong một khúc nhiều đoạn thì ước theo tỉ lệ số chữ.
+
+// Các giọng được phép (giọng "Neural" chính thức của Azure Speech).
+export const VOICES = [
+  { id: "vi-VN-HoaiMyNeural", lang: "vi", label: "HoàiMy · nữ" },
+  { id: "vi-VN-NamMinhNeural", lang: "vi", label: "NamMinh · nam" },
+  { id: "en-US-AvaNeural", lang: "en", label: "Ava · nữ" },
+  { id: "en-US-AndrewNeural", lang: "en", label: "Andrew · nam" },
+  { id: "zh-CN-XiaoxiaoNeural", lang: "zh", label: "Xiaoxiao · nữ" },
+  { id: "zh-CN-YunxiNeural", lang: "zh", label: "Yunxi · nam" },
+];
+
+// Giọng hợp với ngôn ngữ của sách (lạ -> tiếng Việt).
+export function voicesFor(lang) {
+  const list = VOICES.filter((v) => v.lang === lang);
+  return list.length ? list : VOICES.filter((v) => v.lang === "vi");
+}
+
+export const findVoice = (id) => VOICES.find((v) => v.id === id) ?? null;
+
+// Tốc độ nghe (đổi bằng audio.playbackRate trên máy, không phải hỏi lại Azure).
+export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+export const nextSpeed = (rate) => SPEEDS[(SPEEDS.indexOf(rate) + 1) % SPEEDS.length] ?? 1;
+export const speedLabel = (rate) => `${rate.toFixed(rate * 100 % 10 ? 2 : 1)}×`;
+
+// Giới hạn chữ: máy chủ nhận tối đa MAX_TEXT ký tự mỗi lần (Azure cho tới ~10 phút âm thanh
+// mỗi lần, 3000 ký tự ≈ 3–4 phút: còn xa giới hạn). Trình phát chia khúc nhỏ hơn thế.
+export const MAX_TEXT = 3000;
+export const CHUNK_MAX = 1800; // một khúc dài nhất (ký tự)
+export const CHUNK_MIN = 350; // gom các đoạn ngắn (lời thoại) cho đủ cỡ này: ít lần hỏi Azure hơn
+export const FIRST_MIN = 120; // khúc đầu ngắn để nghe được ngay, nhưng không quá vụn (lời thoại "— Ừ.")
+
+// Bỏ ký tự điều khiển (XML không nhận), gộp khoảng trắng.
+export const cleanText = (text) => String(text ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "").replace(/\s+/g, " ").trim();
+
+export const escapeXml = (text) =>
+  String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
+
+// Chữ SSML gửi cho Azure: giọng + chữ đã thoát ký tự đặc biệt.
+export function buildSsml(text, voiceId) {
+  const locale = voiceId.split("-").slice(0, 2).join("-"); // "vi-VN-HoaiMyNeural" -> "vi-VN"
+  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}">` +
+    `<voice name="${voiceId}">${escapeXml(cleanText(text))}</voice></speak>`;
+}
+
+// Cắt một đoạn quá dài thành các mẩu ≤ max, ưu tiên cắt ở cuối câu, rồi ở dấu cách.
+export function splitLong(text, max = CHUNK_MAX) {
+  const pieces = [];
+  let rest = text;
+  while (rest.length > max) {
+    const part = rest.slice(0, max);
+    let cut = Math.max(...[". ", "! ", "? ", "。", "！", "？", "… "].map((m) => part.lastIndexOf(m) + m.trimEnd().length));
+    if (cut < max * 0.4) cut = part.lastIndexOf(" ");
+    if (cut < max * 0.4) cut = max; // không có chỗ nghỉ: cắt cứng
+    pieces.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) pieces.push(rest);
+  return pieces;
+}
+
+// Chia chương thành các khúc, bắt đầu từ đoạn `from`.
+// paragraphs = [{ text }] (đúng thứ tự data-i trên trang). title = tên chương, đọc trước đoạn 0 (đánh số -1).
+// Mỗi khúc: { text, parts: [{ i, chars }] } với i = số đoạn (data-i), chars = số chữ của phần đó.
+// Khúc đầu ngắn (một đoạn, hoặc vài đoạn cho đủ FIRST_MIN: bắt đầu nghe nhanh), các khúc sau gom đoạn ngắn cho đủ CHUNK_MIN.
+export function makeChunks(paragraphs, { from = 0, title = "" } = {}) {
+  const items = [];
+  if (from === 0 && cleanText(title)) items.push({ i: -1, text: cleanText(title) });
+  paragraphs.forEach((p, i) => {
+    if (i < from) return;
+    const text = cleanText(p.text);
+    if (text) for (const piece of splitLong(text)) items.push({ i, text: piece });
+  });
+
+  const chunks = [];
+  let cur = null;
+  for (const item of items) {
+    const full = cur && cur.text.length + 1 + item.text.length > CHUNK_MAX;
+    const enough = cur && cur.parts.some((p) => p.i >= 0) && cur.text.length >= (chunks.length === 1 ? FIRST_MIN : CHUNK_MIN);
+    if (!cur || full || enough) {
+      cur = { text: "", parts: [] };
+      chunks.push(cur);
+    }
+    cur.text += (cur.text ? "\n" : "") + item.text;
+    cur.parts.push({ i: item.i, chars: item.text.length });
+  }
+  return chunks;
+}
+
+// Đang ở giây t trong khúc dài `duration` giây -> đoạn nào (ước theo số chữ; mỗi đoạn cộng thêm
+// một chút cho chỗ nghỉ giữa đoạn).
+export function paraAtTime(chunk, t, duration) {
+  const weights = chunk.parts.map((p) => p.chars + 12);
+  const total = weights.reduce((a, b) => a + b, 0);
+  const at = duration > 0 ? (Math.min(Math.max(t, 0), duration) / duration) * total : 0;
+  let sum = 0;
+  for (let n = 0; n < weights.length; n++) {
+    sum += weights[n];
+    if (at < sum) return chunk.parts[n].i;
+  }
+  return chunk.parts[chunk.parts.length - 1].i;
+}
+
+// Thời gian còn lại ước chừng (phút) từ số chữ chưa đọc; ~15 ký tự mỗi giây ở tốc độ 1×.
+export const minutesLeft = (chars, rate = 1) => Math.max(0, Math.round(chars / 15 / rate / 60));
+
+// Một file MP3 im lặng (frames khung, mỗi khung ~26 ms): dùng để "mở khóa" âm thanh trên iPhone
+// ngay lúc bấm nút, và làm tiếng giả khi chạy thử trên máy.
+export function silentMp3(frames = 1) {
+  const FRAME = 104; // MPEG-1 Layer III, 32 kbps, 44,1 kHz, mono: 144 * 32000 / 44100 = 104 byte
+  const bytes = new Uint8Array(FRAME * frames);
+  for (let f = 0; f < frames; f++) bytes.set([0xff, 0xfb, 0x10, 0xc0], f * FRAME); // đầu khung; phần còn lại = 0 (im lặng)
+  return bytes;
+}

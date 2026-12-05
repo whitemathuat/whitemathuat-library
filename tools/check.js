@@ -14,6 +14,7 @@
 // 10. Trang sách: đọc cài đặt "Hiện vị trí highlight", mỗi ghi chú có dòng vị trí (tools/check_location.js).
 // 11. Trang Cài đặt + settings.json + chức năng "Lưu cài đặt" (functions/api/save-settings.js) (tools/check_settings.js).
 // 12. Trang Đang đọc: đọc EPUB, kệ sách, gửi/lưu/xóa sách trên máy chủ (tools/check_dang_doc.js).
+// 13. Giọng đọc: chia khúc, SSML, máy chủ /api/voice với Azure giả, trình phát trên trang (tools/check_voice.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -29,6 +30,7 @@ import { checkLibrary } from "./check_library.js";
 import { checkLocation } from "./check_location.js";
 import { checkSettings } from "./check_settings.js";
 import { checkDangDoc } from "./check_dang_doc.js";
+import { checkVoice } from "./check_voice.js";
 
 const errors = [];
 const MAX_COVER_KB = 300; // ảnh bìa nặng hơn mức này là chưa thu nhỏ
@@ -152,6 +154,7 @@ errors.push(...checkLibrary());
 errors.push(...checkLocation());
 errors.push(...(await checkSettings()));
 errors.push(...(await checkDangDoc()));
+errors.push(...(await checkVoice()));
 
 if (errors.length) {
   console.log(`CÓ ${errors.length} LỖI:`);

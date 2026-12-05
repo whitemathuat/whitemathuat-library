@@ -1,0 +1,278 @@
+// Bộ phát giọng đọc của trang đọc (bước B). Không vẽ giao diện: js/voice-ui.js nối nó với các nút.
+//
+// Cách chạy: chương được chia thành các khúc (js/voice-helpers.js makeChunks), mỗi khúc là một file MP3
+// lấy từ /api/voice. Chỉ có MỘT thẻ <audio>, đổi src liên tục từ khúc này sang khúc sau
+// (cần cho bước C: nghe khi khóa màn hình). Luôn tải trước khúc kế tiếp; tới khúc cuối chương thì
+// tải trước khúc đầu chương sau. File MP3 nằm trong bộ nhớ (object URL) và được bỏ khi không cần.
+//
+// host = trang đọc, cho biết:
+//   host.chapterCount(), host.chapterTitle(i), host.paragraphs(i) -> Promise<[{ text, heading }]>,
+//   host.showChapter(i) -> hiện chương i trên trang (trang sẽ gọi lại player.chapterShown(i)).
+// events: onPara(i) đoạn đang đọc (-1 = tên chương), onState({ playing, loading }), onMessage(text).
+import { makeChunks, paraAtTime, silentMp3 } from "./voice-helpers.js";
+
+export class VoiceError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+// Hỏi máy chủ đọc một khúc chữ -> object URL của file MP3.
+export async function fetchVoice(text, voice) {
+  let res;
+  try {
+    res = await fetch("../api/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, voice }) });
+  } catch {
+    throw new VoiceError("network", "Không kết nối được máy đọc. Kiểm tra mạng rồi bấm phát lại.");
+  }
+  if (!res.ok) {
+    const reply = await res.json().catch(() => ({}));
+    throw new VoiceError(reply.code ?? "azure", reply.message ?? `Máy đọc trả lỗi ${res.status}`);
+  }
+  return URL.createObjectURL(await res.blob());
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio = fetchVoice }) {
+  const st = {
+    chapter: 0, // chương đang nghe (đếm từ 0)
+    para: 0, // đoạn đang nghe (data-i); bước C lưu cặp (chapter, para) để nghe tiếp trên máy khác
+    chunks: [], // các khúc của lần nghe hiện tại
+    k: -1, // khúc đang phát (hoặc đang tải)
+    inAudio: null, // khúc đã nằm trong <audio> (null = chưa có, hoặc chỉ là tiếng im lặng mở khóa)
+    voice,
+    rate,
+    want: false, // người dùng muốn đang phát
+    loading: false,
+    token: 0, // tăng mỗi lần đổi khúc: bỏ qua kết quả tải về muộn của lần trước
+  };
+  const cache = new Map(); // "giọng\nchữ" -> Promise<object URL>
+  const silent = URL.createObjectURL(new Blob([silentMp3(4)], { type: "audio/mpeg" }));
+  let unlocked = false;
+  let selfPauses = 0; // số lần chính bộ phát tạm dừng (để không hiểu nhầm là người dùng bấm dừng)
+
+  // Dừng tiếng do bộ phát tự làm (đổi chương, đổi giọng).
+  function hush() {
+    if (!audio.paused) selfPauses++;
+    audio.pause();
+  }
+
+  const keyOf = (chunk) => `${st.voice}\n${chunk.text}`;
+  const setState = (patch) => {
+    Object.assign(st, patch);
+    events.onState({ playing: st.want, loading: st.loading });
+  };
+  const setPara = (i) => {
+    if (i === st.para && i !== -1) return;
+    st.para = Math.max(i, 0);
+    events.onPara(i);
+  };
+
+  // Lấy file MP3 của một khúc (dùng lại nếu đã tải / đang tải).
+  function audioUrl(chunk) {
+    const key = keyOf(chunk);
+    if (!cache.has(key)) {
+      const p = fetchAudio(chunk.text, st.voice);
+      cache.set(key, p);
+      p.catch(() => cache.delete(key));
+    }
+    return cache.get(key);
+  }
+
+  // Bỏ các file không còn cần (giữ khúc đang nghe, khúc trước và khúc tải trước).
+  function prune(keepChunks) {
+    const keep = new Set(keepChunks.filter(Boolean).map(keyOf));
+    for (const [key, p] of cache) {
+      if (keep.has(key)) continue;
+      cache.delete(key);
+      p.then((url) => URL.revokeObjectURL(url), () => {});
+    }
+  }
+
+  // Khúc đầu của chương sau (để tải trước), hoặc null.
+  async function firstChunkOf(i) {
+    if (i >= host.chapterCount()) return null;
+    const chunks = makeChunks(await host.paragraphs(i), { title: host.chapterTitle(i) });
+    return chunks[0] ?? null;
+  }
+
+  // Tải trước khúc kế tiếp (hoặc khúc đầu chương sau) và dọn bộ nhớ.
+  async function prefetch() {
+    const { chunks, k, chapter } = st;
+    const next = chunks[k + 1] ?? (await firstChunkOf(chapter + 1).catch(() => null));
+    if (st.chunks !== chunks || st.k !== k) return; // đã sang khúc khác
+    prune([chunks[k - 1], chunks[k], next]);
+    if (next) audioUrl(next).catch(() => {}); // lỗi sẽ báo khi thật sự tới khúc đó
+  }
+
+  // Đợi thẻ <audio> biết độ dài khúc (để tua tới giây nào đó).
+  const metadata = () => (audio.readyState >= 1 ? Promise.resolve() : new Promise((r) => audio.addEventListener("loadedmetadata", r, { once: true })));
+
+  // Hết lượt (429): có thể chỉ vì gọi dồn dập (giới hạn ~20 lần/phút) -> thử lại một lần sau 8 giây.
+  async function urlWithRetry(chunk, token) {
+    try {
+      return await audioUrl(chunk);
+    } catch (e) {
+      if (e.code !== "quota" || token !== st.token) throw e;
+      events.onMessage("Máy đọc đang bận, thử lại sau vài giây…");
+      await wait(8000);
+      if (token !== st.token) throw e;
+      return audioUrl(chunk);
+    }
+  }
+
+  // Cho khúc k vào <audio> và phát. at = giây bắt đầu; fromEnd = lùi bao nhiêu giây tính từ cuối khúc.
+  async function playChunk(k, { at = 0, fromEnd = null } = {}) {
+    const token = ++st.token;
+    const chunk = st.chunks[k];
+    st.k = k;
+    setPara(chunk.parts[0].i);
+    setState({ loading: true });
+    let url;
+    try {
+      url = await urlWithRetry(chunk, token);
+    } catch (e) {
+      if (token !== st.token) return;
+      hush();
+      setState({ want: false, loading: false });
+      events.onMessage(e.message);
+      return;
+    }
+    if (token !== st.token) return;
+    events.onMessage("");
+    audio.src = url;
+    st.inAudio = chunk;
+    audio.defaultPlaybackRate = st.rate; // đổi src làm tốc độ về mặc định -> đặt lại
+    audio.playbackRate = st.rate;
+    if (at > 0 || fromEnd != null) {
+      await metadata();
+      if (token !== st.token) return;
+      audio.currentTime = fromEnd != null ? Math.max(0, audio.duration - fromEnd) : Math.min(at, audio.duration);
+    }
+    setState({ loading: false });
+    if (st.want) await audio.play().catch(() => setState({ want: false }));
+    prefetch();
+  }
+
+  // Bắt đầu nghe chương hiện tại từ đoạn `from`.
+  async function start(from) {
+    const chapter = st.chapter;
+    const token = ++st.token;
+    const paras = await host.paragraphs(chapter);
+    if (token !== st.token || chapter !== st.chapter) return;
+    st.chunks = makeChunks(paras, { from, title: from === 0 ? host.chapterTitle(chapter) : "" });
+    st.k = -1;
+    st.inAudio = null;
+    if (!st.chunks.length) return finishChapter(); // chương không có chữ (chỉ có hình)
+    playChunk(0);
+  }
+
+  // Hết chương: sang chương sau (trang hiện chương mới rồi gọi chapterShown -> nghe tiếp).
+  function finishChapter() {
+    if (st.chapter + 1 < host.chapterCount()) {
+      host.showChapter(st.chapter + 1);
+    } else {
+      setState({ want: false, loading: false });
+      events.onMessage("Đã nghe hết sách.");
+    }
+  }
+
+  // iPhone chỉ cho phát tiếng khi người dùng vừa bấm: phát ngay một đoạn im lặng trong lúc bấm,
+  // sau đó thẻ <audio> được phép phát tiếp các khúc thật.
+  function unlock() {
+    if (unlocked) return;
+    unlocked = true;
+    audio.src = silent;
+    audio.play().catch(() => {});
+  }
+
+  // Khúc thật trong <audio> đúng là khúc đang nghe (không phải tiếng im lặng, không phải khúc cũ)
+  const current = () => st.inAudio !== null && st.inAudio === st.chunks[st.k];
+
+  audio.addEventListener("ended", () => {
+    if (!st.want || !current()) return;
+    if (st.k + 1 < st.chunks.length) playChunk(st.k + 1);
+    else finishChapter();
+  });
+  audio.addEventListener("timeupdate", () => {
+    if (current() && !st.loading && audio.duration) setPara(paraAtTime(st.inAudio, audio.currentTime, audio.duration));
+  });
+  audio.addEventListener("pause", () => {
+    // Tạm dừng từ ngoài (tai nghe, cuộc gọi...): nút trên trang đổi theo
+    if (selfPauses > 0) return void selfPauses--;
+    if (st.want && !st.loading && !audio.ended) setState({ want: false });
+  });
+  audio.addEventListener("play", () => {
+    if (!st.want && current()) setState({ want: true });
+  });
+
+  return {
+    state: () => ({ chapter: st.chapter, para: st.para, playing: st.want, voice: st.voice, rate: st.rate }),
+
+    // Nghe từ đoạn i của chương đang hiện (bấm vào một đoạn).
+    playFrom(i) {
+      unlock();
+      setPara(i); // nhớ ngay: lỡ bấm dừng trong lúc tải, bấm phát lại vẫn đọc từ đoạn này
+      setState({ want: true });
+      start(i);
+    },
+
+    toggle() {
+      if (st.want) {
+        st.token++; // bỏ khúc đang tải dở
+        audio.pause();
+        setState({ want: false, loading: false });
+        return;
+      }
+      unlock();
+      setState({ want: true });
+      if (current() && !audio.ended) audio.play().catch(() => setState({ want: false }));
+      else start(st.para);
+    },
+
+    // Lùi/tới n giây; qua đầu/cuối khúc thì sang khúc trước/sau.
+    skip(seconds) {
+      if (!current() || st.loading || !audio.duration) return;
+      const t = audio.currentTime + seconds;
+      if (t < 0 && st.k > 0) playChunk(st.k - 1, { fromEnd: -t });
+      else if (t >= audio.duration && st.k + 1 < st.chunks.length) playChunk(st.k + 1, { at: t - audio.duration });
+      else audio.currentTime = Math.min(Math.max(t, 0), audio.duration - 0.05);
+    },
+
+    setRate(rate) {
+      st.rate = rate;
+      audio.defaultPlaybackRate = rate;
+      audio.playbackRate = rate;
+    },
+
+    // Đổi giọng: bỏ hết file của giọng cũ; đang nghe thì đọc lại từ đoạn hiện tại.
+    setVoice(voice) {
+      st.voice = voice;
+      st.token++;
+      hush();
+      prune([]);
+      st.chunks = [];
+      st.k = -1;
+      st.inAudio = null;
+      if (st.want) start(st.para);
+    },
+
+    // Trang vừa hiện chương i (mục lục, nút chương, hoặc tự sang chương sau).
+    chapterShown(i) {
+      if (i === st.chapter && st.chunks.length) return;
+      const changed = i !== st.chapter;
+      st.chapter = i;
+      if (!changed) return;
+      st.token++;
+      hush();
+      st.chunks = [];
+      st.k = -1;
+      st.inAudio = null;
+      setPara(0);
+      if (st.want) start(0);
+      else setState({ loading: false });
+    },
+  };
+}

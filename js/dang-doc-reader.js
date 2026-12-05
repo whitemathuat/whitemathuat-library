@@ -3,14 +3,17 @@
 // Mỗi đoạn là một <p class="para" data-i="số thứ tự"> (dòng tiêu đề thêm class "heading"):
 // bước B (trình phát) sẽ bấm vào đoạn để nghe từ đó và tô sáng đoạn đang đọc.
 // Chương đang xem được nhớ trong máy này (localStorage) và trên địa chỉ trang (?chuong=).
+// Trình phát giọng đọc (bước B): js/voice-ui.js; trang này là "host" của nó (xem js/voice-player.js).
 import { openEpub } from "./epub-book.js";
+import { setupVoice } from "./voice-ui.js";
 import { LANG_LABELS, readerParams, clampChapter, chapterView } from "./dang-doc-helpers.js";
 
 const $ = (id) => document.getElementById(id);
 const books = JSON.parse($("shelf-books").textContent);
 const params = readerParams(location.search);
 const info = books.find((b) => b.slug === params.slug);
-const reader = { epub: null, chapter: 0 };
+const reader = { epub: null, chapter: 0, voice: null };
+const paraCache = new Map(); // số chương -> Promise<các đoạn> (giữ vài chương gần nhất)
 const memoryKey = `dang-doc:${params.slug}`;
 
 $("offline").hidden = true;
@@ -58,6 +61,17 @@ function renderToc() {
   $("chapter-count").textContent = reader.epub.chapters.length;
 }
 
+// Các đoạn của chương i, đúng như hiện trên trang (bỏ dòng tên chương lặp lại).
+function paragraphs(i) {
+  if (!paraCache.has(i)) {
+    const p = reader.epub.readChapter(i).then((list) => chapterView(reader.epub.chapters[i].title, list));
+    paraCache.set(i, p);
+    p.catch(() => paraCache.delete(i));
+    if (paraCache.size > 4) paraCache.delete(paraCache.keys().next().value);
+  }
+  return paraCache.get(i);
+}
+
 // Hiện chữ của chương i (đếm từ 0)
 async function showChapter(i, scroll) {
   const { chapters } = reader.epub;
@@ -76,16 +90,17 @@ async function showChapter(i, scroll) {
   const text = $("chapter-text");
   text.replaceChildren();
   try {
-    const paragraphs = chapterView(title, await reader.epub.readChapter(i));
+    const list = await paragraphs(i);
     if (reader.chapter !== i) return; // người dùng đã bấm chương khác trong lúc chờ
-    paragraphs.forEach((p, n) => {
+    list.forEach((p, n) => {
       const el = document.createElement("p");
       el.className = p.heading ? "para heading" : "para";
       el.dataset.i = n;
       el.textContent = p.text;
       text.append(el);
     });
-    if (!paragraphs.length) text.innerHTML = `<p class="para-empty">Chương này không có chữ (có thể chỉ có hình).</p>`;
+    reader.voice.chapterShown(i, list);
+    if (!list.length) text.innerHTML = `<p class="para-empty">Chương này không có chữ (có thể chỉ có hình).</p>`;
   } catch (err) {
     showMessage(`Không đọc được chương này: ${err.message}`, "error");
   }
@@ -154,6 +169,12 @@ async function start() {
   const lang = { vi: "vi", en: "en", zh: "zh" }[info.lang];
   if (lang) $("chapter-text").lang = lang; // để trình duyệt chọn đúng kiểu chữ (nhất là tiếng Trung)
   renderToc();
+  reader.voice = setupVoice(info, {
+    chapterCount: () => reader.epub.chapters.length,
+    chapterTitle: (i) => reader.epub.chapters[i].title,
+    paragraphs,
+    showChapter,
+  });
   const remembered = Number(localStorage.getItem(memoryKey));
   await showChapter(params.chapter ?? (Number.isInteger(remembered) ? remembered : 0), false);
 }
