@@ -139,10 +139,10 @@ export function setupVoice(info, host, hooks = {}) {
     toc.classList.add("toc-flash");
   });
 
-  // Bấm vào một đoạn: nghe từ đó (trừ khi đang bôi đen chữ để chép)
+  // Bấm vào một đoạn: nghe từ đó (trừ khi đang bôi đen chữ, hoặc bấm vào câu đã tô: câu đó mở thẻ highlight)
   $("chapter-text").addEventListener("click", (e) => {
     const para = e.target.closest(".para");
-    if (!para || !getSelection().isCollapsed) return;
+    if (!para || e.target.closest(".mk") || !getSelection().isCollapsed) return;
     player.playFrom(Number(para.dataset.i));
   });
 

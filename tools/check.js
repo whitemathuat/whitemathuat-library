@@ -20,6 +20,7 @@
 // 16. Trang từng phim + đường đi của một phim từ thư viện tới trang phim, đọc notebook bỏ qua phim (tools/check_phim.js).
 // 17. Dung lượng: cách viết MB/GB, máy chủ /api/storage với GitHub/R2/KV giả, mục Dung lượng ở Cài đặt (tools/check_storage.js).
 // 18. Truyện không có file Kindle: đọc review.md, thẻ "chưa có highlight", trang không tab Annotation, nút "Nghe lại" (tools/check_plain_truyen.js).
+// 19. Highlight + ghi chú trên trang đọc EPUB: máy chủ /api/highlights với kho KV giả, lưu trong máy khi chưa gắn kho / mất mạng (tools/check_highlight.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -42,6 +43,7 @@ import { checkPosition } from "./check_position.js";
 import { checkDetail } from "./check_detail.js";
 import { checkPhim } from "./check_phim.js";
 import { checkStorage } from "./check_storage.js";
+import { checkHighlight } from "./check_highlight.js";
 
 const errors = [];
 const MAX_COVER_KB = 300; // ảnh bìa nặng hơn mức này là chưa thu nhỏ
@@ -175,6 +177,7 @@ errors.push(...(await checkDangDoc()));
 errors.push(...(await checkVoice()));
 errors.push(...(await checkPosition()));
 errors.push(...(await checkStorage()));
+errors.push(...(await checkHighlight()));
 
 if (errors.length) {
   console.log(`CÓ ${errors.length} LỖI:`);

@@ -5,18 +5,20 @@
 // Chương đang xem nằm trên địa chỉ trang (?chuong=). Chỗ đang nghe (chương + đoạn) được nhớ trong máy
 // và trên máy chủ cho mọi máy (bước C, js/listen-position.js); mở sách thì hiện nút "Nghe tiếp từ ...".
 // Trình phát giọng đọc (bước B): js/voice-ui.js; trang này là "host" của nó (xem js/voice-player.js).
+// Highlight + ghi chú (DECISIONS 29 bước 2): js/highlight-ui.js.
 import { openEpub } from "./epub-book.js";
 import { setupVoice } from "./voice-ui.js";
 import { createPositionSync } from "./listen-position.js";
 import { resumeLabel } from "./position-helpers.js";
 import { LANG_LABELS, readerParams, clampChapter, chapterView, epubUrl } from "./dang-doc-helpers.js";
 import { removeQuestion } from "./storage-helpers.js";
+import { setupHighlights } from "./highlight-ui.js";
 
 const $ = (id) => document.getElementById(id);
 const books = JSON.parse($("shelf-books").textContent);
 const params = readerParams(location.search);
 const info = books.find((b) => b.slug === params.slug);
-const reader = { epub: null, chapter: 0, voice: null };
+const reader = { epub: null, chapter: 0, voice: null, notes: null };
 const paraCache = new Map(); // số chương -> Promise<các đoạn> (giữ vài chương gần nhất)
 const sync = createPositionSync(params.slug);
 let active = false; // người dùng đã nghe hoặc đổi chương trong lần mở này (mới ghi chỗ nghe khi rời trang)
@@ -120,6 +122,7 @@ async function showChapter(i, scroll) {
       text.append(el);
     });
     reader.voice.chapterShown(i, list);
+    reader.notes?.chapterShown(i, list); // vẽ các câu đã tô
     if (!list.length) text.innerHTML = `<p class="para-empty">Chương này không có chữ (có thể chỉ có hình).</p>`;
   } catch (err) {
     showMessage(`Không đọc được chương này: ${err.message}`, "error");
@@ -192,6 +195,7 @@ $("confirm-yes").addEventListener("click", async () => {
   try {
     const reply = await saveReading({ slug: info.slug, delete: true });
     sync.forget();
+    reader.notes?.forget();
     localStorage.removeItem(langKey);
     $("confirm").hidden = true;
     showMessage(reply.message, "ok");
@@ -241,6 +245,13 @@ async function start() {
       sync.note(reader.voice.player.state(), force);
     },
   });
+  reader.notes = setupHighlights(info, {
+    chapter: () => reader.chapter,
+    chapterTitle: (i) => reader.epub.chapters[i]?.title,
+    showChapter,
+    playFrom: (para) => reader.voice.player.playFrom(para),
+  });
+  $("hl-list").open = !matchMedia("(max-width: 760px)").matches;
   const local = sync.local();
   await showChapter(params.chapter ?? local?.chapter ?? 0, false);
   offerResume(local);

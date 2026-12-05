@@ -29,6 +29,19 @@
       <summary>Mục lục · <span id="chapter-count">0</span> chương</summary>
       <ol id="chapter-list"></ol>
     </details>
+    <!-- Sổ ghi chú: đếm highlight + ghi chú, lưu ở đâu (js/highlight-ui.js) -->
+    <div class="paper nb" id="nb">
+      <h3>Sổ ghi chú</h3>
+      <p class="nb-count" id="nb-count"><b>0</b> highlight · <b>0</b> ghi chú</p>
+      <p class="nb-state" id="nb-state">Đang tải highlight…</p>
+      <button type="button" class="side-link" id="nb-retry" hidden>Thử lại</button>
+      <!-- Bước 3 (DECISIONS 29): nút "Thêm vào thư viện" / "Cập nhật thư viện" / "Drop" sẽ nằm ở đây -->
+    </div>
+    <!-- Danh sách highlight theo chương: bấm một dòng là nhảy tới câu đó -->
+    <details class="paper toc hl-list" id="hl-list">
+      <summary>Highlight · <span id="hl-count">0</span></summary>
+      <div id="hl-items"></div>
+    </details>
     <div class="side-actions" id="side-actions" hidden>
       <button class="side-link" type="button" id="change-lang">Đổi ngôn ngữ</button>
       <button class="side-link" type="button" id="remove">Xóa khỏi kệ</button>
@@ -59,7 +72,7 @@
     <article class="paper chapter" id="chapter" aria-live="polite">
       <p class="chapter-num" id="chapter-num"></p>
       <h2 id="chapter-title"></h2>
-      <p class="listen-hint">Chạm vào đoạn bất kỳ để nghe từ đó</p>
+      <p class="listen-hint">Chạm vào đoạn để nghe · bôi đen chữ để tô hoặc ghi chú</p>
       <!-- "Nghe tiếp từ chương X": chỗ nghe nhớ trên máy này hoặc máy khác (js/listen-position.js); không tự phát -->
       <button type="button" class="resume" id="resume" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span id="resume-text"></span></button>
       <!-- Chữ của chương: mỗi đoạn một <p class="para" data-i="số thứ tự">; đoạn đang nghe có thêm class "speaking" -->
@@ -69,6 +82,30 @@
         <button type="button" id="next">Chương sau ›</button>
       </nav>
     </article>
+    <!-- Thanh nhỏ hiện ngay dưới chữ vừa bôi đen (js/highlight-ui.js) -->
+    <div class="hl-bar" id="hl-bar" hidden>
+      <button type="button" id="hl-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l5 5-9 9H6v-5z"/><path d="M4 20h16"/></svg>Tô</button>
+      <button type="button" id="hl-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Ghi chú</button>
+    </div>
+    <!-- Thẻ của một câu đã tô / ô viết ghi chú. Máy tính: ngay dưới câu; điện thoại: tấm giấy trượt từ dưới lên -->
+    <div class="hl-card" id="hl-card" role="dialog" aria-label="Highlight" hidden>
+      <p class="where" id="hl-where"></p>
+      <p class="q"><span id="hl-quote"></span></p>
+      <p class="mine" id="hl-mine" hidden></p>
+      <div class="card-buttons" id="hl-view">
+        <button type="button" id="hl-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>Nghe từ đây</button>
+        <button type="button" id="hl-edit-note">Sửa ghi chú</button>
+        <button type="button" class="quiet-danger" id="hl-remove">Bỏ tô</button>
+      </div>
+      <div id="hl-edit" hidden>
+        <label class="sr-only" for="hl-text">Ghi chú</label>
+        <textarea id="hl-text" maxlength="2000" placeholder="Viết gì đó…"></textarea>
+        <div class="card-buttons">
+          <button type="button" class="primary" id="hl-save">Lưu</button>
+          <button type="button" id="hl-cancel">Thôi</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Trình phát giọng đọc (js/voice-ui.js + js/voice-player.js). Máy tính: dính ở đáy cột chữ; điện thoại: thanh dưới cùng màn hình -->
     <section class="player" id="player" aria-label="Trình phát">
@@ -95,6 +132,8 @@
   </div>
 </div>
 <p class="message" id="message" role="status"></p>
+<!-- Điện thoại: lớp tối phía sau thẻ highlight, bấm vào là đóng thẻ -->
+<div class="hl-dim" id="hl-dim" hidden></div>
 </main>
 {footer}
 <script type="application/json" id="shelf-books">{books_json}</script>
