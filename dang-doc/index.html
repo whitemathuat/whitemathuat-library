@@ -21,7 +21,7 @@
   <h1>đang đọc.</h1>
   <p class="script">sách để nghe, từng chương một.</p>
   <div class="head-row">
-    <p class="count">Trên kệ · 1 cuốn</p>
+    <p class="count">Trên kệ · 0 cuốn</p>
     <!-- Nút chỉ hiện khi trang chạy online (js/dang-doc-upload.js bỏ "hidden") -->
     <button class="upload-toggle" type="button" id="upload-toggle" aria-expanded="false" aria-controls="upload" hidden>↑ Tải EPUB</button>
   </div>
@@ -49,18 +49,14 @@
 </form>
 
 <div class="shelf-grid">
-  <a class="shelf-book" href="doc.html?sach=me-muoi">
-    <span class="shelf-cover"><img src="me-muoi/cover.jpg" alt="" loading="lazy"></span>
-    <span class="shelf-title">Mê Muội</span>
-    <span class="shelf-meta">Việt · Thiếu Niên Cung</span>
-  </a>
+  <p class="paper empty">Kệ còn trống. Bấm “Tải EPUB” để thêm cuốn đầu tiên.</p>
 </div>
 </main>
 <footer class="foot">
   <div><b>white đọc gây</b><p>cả đời cống hiến cho nền gây học.</p></div>
   <nav><a href="../index.html">Trang chủ</a><a href="../books/index.html">Thư viện</a></nav>
 </footer>
-<script type="application/json" id="shelf-books">[{"storage":"github","size":934565,"slug":"me-muoi","title":"Mê Muội","author":"Thiếu Niên Cung","lang":"vi","added":"05/12/2026","cover":"cover.jpg"}]</script>
+<script type="application/json" id="shelf-books">[]</script>
 <script type="module" src="../js/dang-doc-upload.js"></script>
 </body>
 </html>
