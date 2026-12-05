@@ -13,10 +13,19 @@ const $ = (id) => document.getElementById(id);
 // info = sách (slug, lang...), host = trang đọc (xem js/voice-player.js),
 // hooks = { onPosition(force), onPlaying(playing) } (không bắt buộc).
 export function setupVoice(info, host, hooks = {}) {
-  const voices = voicesFor(info.lang);
-  const voiceKey = `dang-doc:voice:${voices[0].lang}`;
-  const savedVoice = localStorage.getItem(voiceKey);
-  const voice = voices.some((v) => v.id === savedVoice) ? savedVoice : voices[0].id;
+  let voiceKey = "";
+  const select = $("pl-voice");
+  // Điền danh sách giọng của một ngôn ngữ, trả về giọng được chọn (giọng đã nhớ, hoặc giọng đầu tiên).
+  function fillVoices(lang) {
+    const voices = voicesFor(lang);
+    voiceKey = `dang-doc:voice:${voices[0].lang}`;
+    const saved = localStorage.getItem(voiceKey);
+    const chosen = voices.some((v) => v.id === saved) ? saved : voices[0].id;
+    select.replaceChildren();
+    for (const v of voices) select.add(new Option(v.label, v.id, false, v.id === chosen));
+    return chosen;
+  }
+  const voice = fillVoices(info.lang);
   const savedRate = Number(localStorage.getItem("dang-doc:speed"));
   const rate = SPEEDS.includes(savedRate) ? savedRate : 1;
   let paras = []; // các đoạn của chương đang hiện (để tính tiến độ)
@@ -25,9 +34,6 @@ export function setupVoice(info, host, hooks = {}) {
   let wasPlaying = false;
   let media = null; // màn hình khóa (tạo sau trình phát)
 
-  // Chọn giọng
-  const select = $("pl-voice");
-  for (const v of voices) select.add(new Option(v.label, v.id, false, v.id === voice));
   $("pl-speed").textContent = speedLabel(rate);
 
   // Tiến độ: "Đoạn x / y", thanh màu vàng, thời gian còn lại ước chừng
@@ -115,9 +121,22 @@ export function setupVoice(info, host, hooks = {}) {
   });
   // "Chương": mở mục lục và cuộn tới chương đang nghe
   $("pl-chapters").addEventListener("click", () => {
-    $("toc").open = true;
-    $("toc").scrollIntoView({ behavior: "smooth", block: "start" });
-    $("chapter-list").querySelector('[aria-current="true"]')?.focus({ preventScroll: true });
+    const toc = $("toc");
+    const list = $("chapter-list");
+    toc.open = true;
+    // Máy tính: mục lục dính sẵn bên trái, cuộn cả trang chỉ làm chữ trượt đi -> chỉ cuộn trang trên điện thoại
+    if (matchMedia("(max-width: 760px)").matches) toc.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Cuộn riêng danh sách chương (không cuộn trang) để chương đang đọc nằm giữa khung
+    const item = list.querySelector('[aria-current="true"]');
+    if (item) {
+      const gap = item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      list.scrollTo({ top: list.scrollTop + gap - (list.clientHeight - item.offsetHeight) / 2, behavior: "smooth" });
+      item.focus({ preventScroll: true });
+    }
+    // Khung mục lục sáng lên một chút cho dễ thấy
+    toc.classList.remove("toc-flash");
+    void toc.offsetWidth; // để bấm lần nữa vẫn sáng lại
+    toc.classList.add("toc-flash");
   });
 
   // Bấm vào một đoạn: nghe từ đó (trừ khi đang bôi đen chữ để chép)
@@ -129,6 +148,10 @@ export function setupVoice(info, host, hooks = {}) {
 
   return {
     player,
+    // Sách vừa được đổi ngôn ngữ: đổi danh sách giọng và đọc tiếp bằng giọng mới.
+    setLanguage(lang) {
+      player.setVoice(fillVoices(lang));
+    },
     // Trang vừa hiện chương i với các đoạn `list`.
     chapterShown(i, list) {
       paras = list;
