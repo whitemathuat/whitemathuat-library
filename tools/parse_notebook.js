@@ -10,12 +10,13 @@ import { parseNotebook } from "../js/notebook.js";
 export { parseNotebook };
 
 // Đọc tất cả sách có notebook.html, ghi notes.json ngay trong thư mục sách đó.
-export function parseAllBooks() {
-  for (const book of listDirs(NOVELS_DIR)) {
-    const notebook = path.join(NOVELS_DIR, book, "notebook.html");
+// Thư mục phim (không có notebook.html) được bỏ qua. dir: mặc định novels/ (bài kiểm tra dùng thư mục tạm).
+export function parseAllBooks(dir = NOVELS_DIR) {
+  for (const book of listDirs(dir)) {
+    const notebook = path.join(dir, book, "notebook.html");
     if (!fs.existsSync(notebook)) continue;
     const data = parseNotebook(readText(notebook));
-    writeText(path.join(NOVELS_DIR, book, "notes.json"), JSON.stringify(data, null, 2));
+    writeText(path.join(dir, book, "notes.json"), JSON.stringify(data, null, 2));
     console.log(`Đã đọc ${book}`);
   }
 }

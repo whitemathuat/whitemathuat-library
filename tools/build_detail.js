@@ -5,7 +5,7 @@ import path from "node:path";
 import { ROOT_DIR, NOVELS_DIR, readText, writeText, fillTemplate, escape } from "./utils.js";
 import { readTruyen, parseReview } from "./books.js";
 import { renderNav, renderFooter, renderRating } from "./layout.js";
-import { renderDetailHead } from "./detail_head.js";
+import { renderDetailHead, paragraphs, dropWhen } from "./detail_head.js";
 
 // Mã của chương i (dùng cho link "Theo chương" nhảy tới chương đó)
 const chapterId = (i) => `chuong-${i + 1}`;
@@ -77,18 +77,16 @@ ${renderChapterBody(s.entries ?? [], i)}
 
 // Bài review: mỗi đoạn (cách nhau bằng dòng trống) là một <p>, xuống dòng đơn thành <br>
 function renderReviewText(text) {
-  const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-  if (!paragraphs.length) return '<p class="muted">Chưa viết gì cả.</p>';
-  return paragraphs.map((p) => `<p>${escape(p).replace(/\n/g, "<br>")}</p>`).join("\n");
+  const parts = paragraphs(text);
+  return parts.length ? parts.join("\n") : '<p class="muted">Chưa viết gì cả.</p>';
 }
 
-// Thẻ "Vì sao drop" (chỉ khi drop): dòng nhỏ "dừng ở … · ngày drop" + lý do (file drop.md)
+// Thẻ "Vì sao drop" (chỉ khi drop): dòng nhỏ "dừng ở … · ngày drop" + lý do (file drop.md).
+// Cách viết dòng nhỏ và các đoạn lý do dùng chung với lá thư "Vì sao drop" của trang phim (detail_head.js).
 function renderDropCard(book) {
-  const where = [book.stoppedAt && `dừng ở ${book.stoppedAt}`, book.dropDate].filter(Boolean).join(" · ");
-  const paragraphs = book.dropReason.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-  const reason = paragraphs.length
-    ? paragraphs.map((p) => `<p class="drop-reason">${escape(p).replace(/\n/g, "<br>")}</p>`).join("\n")
-    : '<p class="muted">Chưa ghi lý do.</p>';
+  const where = dropWhen(book);
+  const parts = paragraphs(book.dropReason, "drop-reason");
+  const reason = parts.length ? parts.join("\n") : '<p class="muted">Chưa ghi lý do.</p>';
   const lines = ['<div class="info-card drop">', "  <h3>Vì sao drop</h3>"];
   if (where) lines.push(`  <p class="muted drop-when">${escape(where)}</p>`);
   lines.push(reason, "</div>");

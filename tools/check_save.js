@@ -12,8 +12,17 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
 
 // GitHub giả: ghi lại mọi lần gọi, trả lời như GitHub thật. (Dùng cả trong check_add.js)
 // reviews = { "ten-sach": "nội dung review.md cũ" } (để thử việc giữ ngày thêm sách khi sửa).
-export function fakeGithub({ existingBooks = [], refConflicts = 0, reviews = {} } = {}) {
+// existingBooks = truyện đã có (có notebook.html); phimBooks = phim đã có (không có notebook.html);
+// dropFiles = những cuốn/phim đang có drop.md.
+export function fakeGithub({ existingBooks = [], phimBooks = [], dropFiles = [], refConflicts = 0, reviews = {} } = {}) {
   const calls = [];
+  // Các file đang có của một cuốn/phim trên GitHub giả (null = không có thư mục đó)
+  const filesOf = (slug) => {
+    const drop = dropFiles.includes(slug) ? ["drop.md"] : [];
+    if (existingBooks.includes(slug)) return ["cover.jpg", ...drop, "index.html", "notebook.html", "notes.json", "review.md"];
+    if (phimBooks.includes(slug)) return ["cover.jpg", ...drop, "index.html", "review.md"];
+    return null;
+  };
   const fetchFn = async (url, opts) => {
     const path = url.replace("https://api.github.com/repos/whitemathuat/whitemathuat-library", "");
     const body = opts.body ? JSON.parse(opts.body) : null;
@@ -24,18 +33,18 @@ export function fakeGithub({ existingBooks = [], refConflicts = 0, reviews = {} 
     // Liệt kê thư mục một cuốn sách (khi xóa sách): trả về các file của nó
     const dirMatch = opts.method === "GET" && path.match(/^\/contents\/novels\/([^/?]+)\?/);
     if (dirMatch) {
-      if (!existingBooks.includes(dirMatch[1])) return reply({ message: "Not Found" }, 404);
-      const dir = `novels/${dirMatch[1]}`;
-      return reply(["cover.jpg", "index.html", "notebook.html", "notes.json", "review.md"].map((n) => ({ type: "file", path: `${dir}/${n}` })));
+      const files = filesOf(dirMatch[1]);
+      if (!files) return reply({ message: "Not Found" }, 404);
+      return reply(files.map((n) => ({ type: "file", path: `novels/${dirMatch[1]}/${n}` })));
     }
     const reviewMatch = opts.method === "GET" && path.match(/^\/contents\/novels\/([^/?]+)\/review\.md\?/);
     if (reviewMatch && reviews[reviewMatch[1]] != null) {
       return reply({ content: Buffer.from(reviews[reviewMatch[1]]).toString("base64").replace(/(.{60})/g, "$1\n") });
     }
-    if (opts.method === "GET" && path.startsWith("/contents/")) {
-      const found = existingBooks.some((b) => path.startsWith(`/contents/novels/${b}/`));
-      return found ? reply({}) : reply({ message: "Not Found" }, 404);
-    }
+    // Một file trong thư mục sách: có hay không
+    const fileMatch = opts.method === "GET" && path.match(/^\/contents\/novels\/([^/?]+)\/([^/?]+)\?/);
+    if (fileMatch) return filesOf(fileMatch[1])?.includes(fileMatch[2]) ? reply({}) : reply({ message: "Not Found" }, 404);
+    if (opts.method === "GET" && path.startsWith("/contents/")) return reply({ message: "Not Found" }, 404);
     if (path === "/git/blobs") return reply({ sha: `blob${calls.length}` }, 201);
     if (path === "/git/trees") return reply({ sha: "cay-moi" }, 201);
     if (path === "/git/commits") return reply({ sha: "commit-moi" }, 201);
@@ -164,6 +173,84 @@ export async function checkSave() {
   const noAdded = await save({ slug: "even-better", review: { text: "x" } },
     { github: fakeGithub({ existingBooks: ["even-better"], reviews: { "even-better": "date: 01/01/2026\n---\n" } }) });
   expect("sửa sách cũ chưa có ngày thêm", reviewSent(noAdded).includes(`added: ${today}\n`), true);
+
+  // ---------- Truyện + phim (DECISIONS 24, 26) ----------
+  const treeOf = (r) => r.calls.find((c) => c.path === "/git/trees")?.body.tree ?? [];
+  const pathsOf = (r) => treeOf(r).map((t) => `${t.path}${t.sha === null ? " (xóa)" : ""}`).join(",");
+  const blobOf = (r, name) => {
+    const i = treeOf(r).findIndex((t) => t.path.endsWith(`/${name}`));
+    const blobs = r.calls.filter((c) => c.path === "/git/blobs");
+    // các blob được tạo theo đúng thứ tự file (file xóa không tạo blob)
+    const before = treeOf(r).slice(0, i).filter((t) => t.sha !== null).length;
+    return i === -1 ? "" : blobs[before]?.body.content ?? "";
+  };
+  const PHIM = { type: "phim", title: "Mùa Hè", director: "Đạo diễn A", year: "2024", episodes: "16", genre: "Tình cảm", status: "xong", from: "02/12/2026", to: "05/12/2026", rating: "9", text: "Hay." };
+
+  // Phim mới: không cần notebook; ghi review.md + poster
+  const phimNew = await save({ slug: "mua-he", cover: JPEG, review: PHIM });
+  expect("phim mới: lưu được", phimNew.status, 200);
+  expect("phim mới: các file", pathsOf(phimNew), "novels/mua-he/cover.jpg,novels/mua-he/review.md");
+  expect("phim mới: review.md", blobOf(phimNew, "review.md"),
+    `rating: 9\ntype: phim\nfrom: 02/12/2026\nto: 05/12/2026\ntitle: Mùa Hè\ndirector: Đạo diễn A\nyear: 2024\nepisodes: 16\ngenre: Tình cảm\nadded: ${today}\ndate: ${today}\n---\nHay.\n`);
+
+  // Các trường hợp phim phải bị chặn (không ghi gì)
+  const badPhim = [
+    ["phim mới thiếu poster", { slug: "mua-he", review: PHIM }, {}, 400],
+    ["phim thiếu tên", { slug: "mua-he", cover: JPEG, review: { ...PHIM, title: " " } }, {}, 400],
+    ["phim kèm file Kindle", { slug: "mua-he", notebook: NOTEBOOK, cover: JPEG, review: PHIM }, {}, 400],
+    ["phim vào thư mục truyện", { slug: "even-better", cover: JPEG, review: PHIM }, { github: fakeGithub({ existingBooks: ["even-better"] }) }, 400],
+    ["ngày sai dạng", { slug: "mua-he", cover: JPEG, review: { ...PHIM, from: "2/12/26" } }, {}, 400],
+    ["trạng thái lạ", { slug: "mua-he", cover: JPEG, review: { ...PHIM, status: "bo" } }, {}, 400],
+    ["năm sai", { slug: "mua-he", cover: JPEG, review: { ...PHIM, year: "24" } }, {}, 400],
+    ["chèn dòng vào tên phim", { slug: "mua-he", cover: JPEG, review: { ...PHIM, title: "A\nrating: 10" } }, {}, 400],
+    ["lý do drop không phải chữ", { slug: "mua-he", cover: JPEG, review: PHIM, drop: 5 }, {}, 400],
+  ];
+  for (const [name, body, opts, want] of badPhim) {
+    const r = await save(body, opts);
+    expect(name, r.status, want);
+    if (r.calls.some((c) => c.method !== "GET")) errors.push(`Lưu sách, trường hợp "${name}": lẽ ra không được ghi gì lên GitHub`);
+  }
+
+  // Sửa phim: trang cũ (không gửi các khóa mới) vẫn giữ nguyên loại, trạng thái, ngày, thông tin phim
+  const oldPhim = "rating: 8\ntype: phim\nstatus: drop\nfrom: 15/11/2026\nto: 20/11/2026\nstopped_at: tập 5\ndrop_date: 20/11/2026\ntitle: Rừng Xanh\ndirector: Đạo diễn B\nyear: 2023\nepisodes: 12\ngenre: Trinh thám\nadded: 15/11/2026\ndate: 20/11/2026\n---\ncũ\n";
+  const phimGithub = () => fakeGithub({ phimBooks: ["rung-xanh"], dropFiles: ["rung-xanh"], reviews: { "rung-xanh": oldPhim } });
+  const phimKeep = await save({ slug: "rung-xanh", review: { rating: "9", text: "mới" } }, { github: phimGithub() });
+  expect("sửa phim: lưu được", phimKeep.status, 200);
+  expect("sửa phim: chỉ ghi review.md", pathsOf(phimKeep), "novels/rung-xanh/review.md");
+  expect("sửa phim: giữ các khóa", blobOf(phimKeep, "review.md"),
+    `rating: 9\ntype: phim\nstatus: drop\nfrom: 15/11/2026\nto: 20/11/2026\nstopped_at: tập 5\ndrop_date: 20/11/2026\ntitle: Rừng Xanh\ndirector: Đạo diễn B\nyear: 2023\nepisodes: 12\ngenre: Trinh thám\nadded: 15/11/2026\ndate: ${today}\n---\nmới\n`);
+  // Sửa phim từ trang mới: hết drop -> bỏ chỗ dừng, xóa drop.md
+  const phimUndrop = await save({ slug: "rung-xanh", review: { ...PHIM, title: "Rừng Xanh", status: "xong", stopped_at: "", drop_date: "" }, drop: "" }, { github: phimGithub() });
+  expect("sửa phim hết drop: lưu được", phimUndrop.status, 200);
+  expect("sửa phim hết drop: xóa drop.md", pathsOf(phimUndrop), "novels/rung-xanh/review.md,novels/rung-xanh/drop.md (xóa)");
+  expect("sửa phim hết drop: review.md không còn drop", /status:|stopped_at:|drop_date:/.test(blobOf(phimUndrop, "review.md")), false);
+  expect("sửa phim: giữ ngày thêm", blobOf(phimUndrop, "review.md").includes("added: 15/11/2026\n"), true);
+  // Không đổi phim thành truyện
+  const phimToTruyen = await save({ slug: "rung-xanh", review: { type: "truyen", text: "x" } }, { github: phimGithub() });
+  expect("không đổi phim thành truyện", phimToTruyen.status, 400);
+  // Xóa phim: bỏ hết file trong thư mục phim (kể cả drop.md)
+  const phimDel = await save({ slug: "rung-xanh", delete: true }, { github: phimGithub() });
+  expect("xóa phim", phimDel.status, 200);
+  expect("xóa phim: các file", pathsOf(phimDel),
+    "novels/rung-xanh/cover.jpg (xóa),novels/rung-xanh/drop.md (xóa),novels/rung-xanh/index.html (xóa),novels/rung-xanh/review.md (xóa)");
+
+  // Truyện: sửa từ trang cũ giữ trạng thái + ngày; drop.md ghi / xóa
+  const oldTruyen = "link: https://a.com | Nguồn\nrating: 6\nstatus: drop\nfrom: 01/11/2026\nto: 08/11/2026\nstopped_at: chương 12\ndrop_date: 08/11/2026\nadded: 01/11/2026\ndate: 08/11/2026\n---\nx\n";
+  const truyenGithub = (drop = []) => fakeGithub({ existingBooks: ["giam-cam"], dropFiles: drop, reviews: { "giam-cam": oldTruyen } });
+  const truyenKeep = await save({ slug: "giam-cam", review: { rating: "7", text: "y" } }, { github: truyenGithub() });
+  expect("sửa truyện: giữ trạng thái + ngày", blobOf(truyenKeep, "review.md"),
+    `rating: 7\nstatus: drop\nfrom: 01/11/2026\nto: 08/11/2026\nstopped_at: chương 12\ndrop_date: 08/11/2026\nadded: 01/11/2026\ndate: ${today}\n---\ny\n`);
+  const truyenDrop = await save({ slug: "giam-cam", drop: "Chậm quá.\n\nĐể sau." }, { github: truyenGithub() });
+  expect("truyện: ghi drop.md", pathsOf(truyenDrop), "novels/giam-cam/drop.md");
+  expect("truyện: nội dung drop.md", blobOf(truyenDrop, "drop.md"), "Chậm quá.\n\nĐể sau.\n");
+  const truyenNoDrop = await save({ slug: "giam-cam", drop: "" }, { github: truyenGithub(["giam-cam"]) });
+  expect("truyện: xóa drop.md", pathsOf(truyenNoDrop), "novels/giam-cam/drop.md (xóa)");
+  const nothing = await save({ slug: "giam-cam", drop: "" }, { github: truyenGithub() });
+  expect("truyện: xóa drop.md không có = không có gì để lưu", nothing.status, 400);
+  expect("truyện: không có gì thì không ghi", nothing.calls.some((c) => c.method !== "GET"), false);
+  // Truyện mới: trạng thái, ngày; "xong" và loại truyện không ghi (mặc định)
+  const truyenNew = await save({ slug: "sach-thu", notebook: NOTEBOOK, review: { type: "truyen", status: "xong", from: "01/12/2026", text: "" } });
+  expect("truyện mới: review.md", blobOf(truyenNew, "review.md"), `from: 01/12/2026\nadded: ${today}\ndate: ${today}\n---\n\n`);
 
   return errors;
 }

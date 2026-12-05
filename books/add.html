@@ -28,8 +28,14 @@
 
 <form class="layout" id="add-form" hidden>
   <div class="steps">
-    <section class="paper step">
-      <h2><span>1</span> File ghi chú Kindle</h2>
+    <!-- Truyện hay phim: các bước bên dưới đổi theo lựa chọn này (khi sửa thì khóa lại) -->
+    <div class="type-pick" role="radiogroup" aria-label="Thêm truyện hay phim">
+      <label><input type="radio" name="type" value="truyen" checked><span>Truyện</span></label>
+      <label><input type="radio" name="type" value="phim"><span>Phim</span></label>
+    </div>
+
+    <section class="paper step" data-for="truyen">
+      <h2><span></span> File ghi chú Kindle</h2>
       <p class="hint" id="notebook-hint">Trên Kindle: mở sách → Notebook → Export → chọn kiểu HTML, rồi chọn file đó ở đây.</p>
       <label class="pick">
         <input type="file" id="notebook-file" accept=".html,.htm,text/html">
@@ -37,12 +43,31 @@
       </label>
     </section>
 
+    <section class="paper step" data-for="phim">
+      <h2><span></span> Thông tin phim</h2>
+      <p class="hint">Chỉ tên phim là bắt buộc. Phim bộ ghi số tập, phim lẻ ghi số phút.</p>
+      <div class="fields film-fields">
+        <label class="field wide"><span>Tên phim</span>
+          <input class="input" type="text" id="film-title" autocomplete="off" placeholder="vd: Mùa Hè Năm Ấy"></label>
+        <label class="field wide"><span>Đạo diễn</span>
+          <input class="input" type="text" id="film-director" autocomplete="off"></label>
+        <label class="field"><span>Năm</span>
+          <input class="input" type="text" id="film-year" inputmode="numeric" autocomplete="off" placeholder="vd: 2024"></label>
+        <label class="field"><span>Số tập</span>
+          <input class="input" type="text" id="film-episodes" inputmode="numeric" autocomplete="off" placeholder="phim bộ"></label>
+        <label class="field"><span>Số phút</span>
+          <input class="input" type="text" id="film-minutes" inputmode="numeric" autocomplete="off" placeholder="phim lẻ"></label>
+        <label class="field wide"><span>Thể loại</span>
+          <input class="input" type="text" id="film-genre" autocomplete="off" placeholder="vd: Tình cảm"></label>
+      </div>
+    </section>
+
     <section class="paper step">
-      <h2><span>2</span> Ảnh bìa</h2>
+      <h2><span></span> <em data-for="truyen">Ảnh bìa</em><em data-for="phim">Poster</em></h2>
       <p class="hint" id="cover-hint">Ảnh JPG hoặc PNG. Chọn xong thì kéo ảnh để căn; phóng to bằng thanh trượt, con lăn chuột hoặc hai ngón tay.</p>
       <label class="pick">
         <input type="file" id="cover-file" accept="image/jpeg,image/png,image/webp">
-        <span id="cover-name">Chọn ảnh bìa</span>
+        <span id="cover-name">Chọn ảnh</span>
       </label>
       <div class="crop" id="crop" hidden>
         <div class="crop-frame" id="crop-frame" tabindex="0" aria-label="Khung căn ảnh bìa: kéo ảnh, hoặc dùng phím mũi tên và + −">
@@ -50,39 +75,68 @@
         </div>
         <div class="crop-side">
           <label class="zoom"><span aria-hidden="true">−</span><input type="range" id="crop-zoom" step="0.01" value="1" aria-label="Phóng to ảnh bìa"><span aria-hidden="true">+</span></label>
-          <p class="hint">Khung = bìa ở trang sách: ảnh lưu đúng như trong khung.</p>
+          <p class="hint">Khung = bìa / poster ở trang chi tiết: ảnh lưu đúng như trong khung.</p>
         </div>
       </div>
     </section>
 
     <section class="paper step">
-      <h2><span>3</span> Nguồn đọc &amp; điểm</h2>
-      <p class="hint">Không bắt buộc. Hiện ở tab “Thông tin” của trang sách.</p>
-      <div class="link-rows" id="link-rows"></div>
-      <button class="add-link" type="button" id="add-link">+ Thêm link</button>
+      <h2><span></span> Trạng thái &amp; ngày</h2>
+      <p class="hint">Không bắt buộc. Ngày gõ dạng dd/mm/yyyy, ví dụ 05/12/2026.</p>
+      <div class="status-pick" role="radiogroup" aria-label="Trạng thái">
+        <label><input type="radio" name="status" value="dang-doc"><span><em data-for="truyen">Đang đọc</em><em data-for="phim">Đang xem</em></span></label>
+        <label><input type="radio" name="status" value="xong" checked><span>Đã xong</span></label>
+        <label><input type="radio" name="status" value="drop"><span>Drop</span></label>
+      </div>
+      <div class="fields two">
+        <label class="field"><span><em data-for="truyen">Bắt đầu đọc</em><em data-for="phim">Xem từ ngày</em></span>
+          <input class="input date" type="text" id="from" inputmode="numeric" autocomplete="off" placeholder="dd/mm/yyyy"></label>
+        <label class="field"><span><em data-for="truyen">Đọc xong</em><em data-for="phim">Đến ngày (trống = 1 ngày)</em></span>
+          <input class="input date" type="text" id="to" inputmode="numeric" autocomplete="off" placeholder="dd/mm/yyyy"></label>
+      </div>
+      <!-- Chỉ hiện khi chọn "Drop" -->
+      <div class="drop-fields" id="drop-fields" hidden>
+        <div class="fields two">
+          <label class="field"><span>Dừng ở</span>
+            <input class="input" type="text" id="stopped-at" autocomplete="off" placeholder="vd: chương 12 / tập 5 / phút 45"></label>
+          <label class="field"><span>Ngày drop</span>
+            <input class="input date" type="text" id="drop-date" inputmode="numeric" autocomplete="off" placeholder="dd/mm/yyyy"></label>
+        </div>
+        <label class="field"><span>Vì sao drop</span>
+          <textarea class="input reason" id="drop-text" rows="4" placeholder="vd: mạch truyện chậm quá, để dành lúc khác…"></textarea></label>
+      </div>
+    </section>
+
+    <section class="paper step">
+      <h2><span></span> <em data-for="truyen">Nguồn đọc &amp; điểm</em><em data-for="phim">Điểm</em></h2>
+      <p class="hint"><em data-for="truyen">Không bắt buộc. Hiện ở tab “Thông tin” của trang sách.</em><em data-for="phim">Không bắt buộc. Hiện cạnh tên phim.</em></p>
+      <div data-for="truyen">
+        <div class="link-rows" id="link-rows"></div>
+        <button class="add-link" type="button" id="add-link">+ Thêm link</button>
+      </div>
       <div class="fields">
         <label class="field rating-field"><span>Điểm (0–10)</span>
           <input class="input" type="text" id="rating" inputmode="decimal" autocomplete="off" placeholder="vd: 8.5"></label>
-        <label class="field"><span>Ghi chú ngắn (hiện dưới link)</span>
+        <label class="field" data-for="truyen"><span>Ghi chú ngắn (hiện dưới link)</span>
           <input class="input" type="text" id="note-text" autocomplete="off" placeholder="vd: bản dịch của nhà Mèo"></label>
       </div>
     </section>
 
     <section class="paper step">
-      <h2><span>4</span> Review</h2>
+      <h2><span></span> <em data-for="truyen">Review</em><em data-for="phim">Đôi lời muốn lói</em></h2>
       <p class="hint">Không bắt buộc. Để một dòng trống giữa các đoạn.</p>
       <textarea class="input review" id="review-text" rows="7" placeholder="Đôi lời muốn lói…"></textarea>
     </section>
 
     <section class="paper step">
-      <h2><span>5</span> Tên thư mục</h2>
-      <p class="hint" id="slug-hint">Tự đặt theo tên sách (chữ thường không dấu, gạch ngang). Thường không cần sửa.</p>
+      <h2><span></span> Tên thư mục</h2>
+      <p class="hint" id="slug-hint">Tự đặt theo tên sách / tên phim (chữ thường không dấu, gạch ngang). Thường không cần sửa.</p>
       <input class="input slug" type="text" id="slug" autocomplete="off" spellcheck="false" placeholder="ten-sach">
     </section>
   </div>
 
   <aside class="preview">
-    <div class="paper card">
+    <div class="paper card" id="pv-card">
       <div class="card-cover" id="cover-box"><span>Bìa</span></div>
       <span class="rating none" id="pv-rating">chưa chấm</span>
       <h3 id="pv-title">Tên sách</h3>
@@ -126,7 +180,7 @@
   </div>
 </template>
 <!-- Danh sách sách đã có, để báo khi thêm trùng -->
-<script type="application/json" id="existing-books">[{"slug":"chim-hong-hac","title":"Chim Hồng Hạc Côn Đồ"},{"slug":"even-better","title":"Even Better"},{"slug":"giam-cam-trong-dem-dai","title":"Giam Cầm Trong Đêm Dài"},{"slug":"unknown-lover","title":"Unknown Lover"}]</script>
+<script type="application/json" id="existing-books">[{"slug":"chim-hong-hac","title":"Chim Hồng Hạc Côn Đồ","type":"truyen"},{"slug":"even-better","title":"Even Better","type":"truyen"},{"slug":"giam-cam-trong-dem-dai","title":"Giam Cầm Trong Đêm Dài","type":"truyen"},{"slug":"unknown-lover","title":"Unknown Lover","type":"truyen"}]</script>
 <script type="module" src="../js/add-book.js"></script>
 </body>
 </html>

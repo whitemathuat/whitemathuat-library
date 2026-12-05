@@ -15,11 +15,26 @@
 
 /* Hai cột: các bước (+ nút lưu bên dưới) | xem trước */
 .layout { display: grid; grid-template-columns: 1fr 300px; grid-template-areas: "steps preview" "actions preview"; grid-template-rows: auto 1fr; gap: 14px 22px; align-items: start; }
-.steps { grid-area: steps; display: flex; flex-direction: column; gap: 14px; }
+.steps { grid-area: steps; display: flex; flex-direction: column; gap: 14px; counter-reset: step; }
 .actions { grid-area: actions; display: flex; flex-direction: column; gap: 14px; }
 
-/* Một bước */
-.step { padding: 18px 20px; }
+/* Chọn Truyện / Phim (trên nền trời): hai nút tròn, nút đang chọn là giấy kem chữ navy.
+   Khi sửa thì khóa lại (không đổi loại được). */
+.type-pick { display: flex; gap: 8px; }
+.type-pick input, .status-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.type-pick span { display: block; padding: 9px 26px; border: 1px solid var(--chip-line); border-radius: 99px; cursor: pointer;
+  font: 500 12px var(--mono); letter-spacing: 2px; text-transform: uppercase; color: var(--text); }
+.type-pick input:checked + span { background: var(--paper); border-color: var(--paper); color: var(--navy); }
+.type-pick input:focus-visible + span, .status-pick input:focus-visible + span { outline: 2px solid var(--navy); outline-offset: 2px; }
+.type-pick input:disabled + span { cursor: default; }
+.type-pick input:disabled:not(:checked) + span { opacity: .45; }
+
+/* Chữ đổi theo loại (truyện / phim): JS ẩn phần không dùng; giữ nguyên kiểu chữ xung quanh */
+em[data-for] { font-style: inherit; }
+
+/* Một bước. Số thứ tự tự đếm, bỏ qua bước đang ẩn (truyện và phim có bước khác nhau) */
+.step { padding: 18px 20px; counter-increment: step; }
+.step h2 span::before { content: counter(step); }
 .step h2 { display: flex; align-items: center; gap: 10px; font: 600 26px/1.1 var(--tall); }
 .step h2 span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--navy); color: var(--text); font: 500 12px var(--mono); }
 .hint { margin: 6px 0 12px; font: italic 500 14px/1.5 var(--hand); color: var(--muted); }
@@ -39,6 +54,17 @@
 .slug[readonly] { background: var(--paper-hover); color: var(--muted); cursor: default; }
 .slug[readonly]:focus { outline: none; }
 .review { resize: vertical; min-height: 140px; }
+.reason { resize: vertical; min-height: 96px; }
+.date { font-family: var(--mono); font-size: 13px; }
+
+/* Trạng thái: Đang đọc / Đã xong / Drop (nút tròn trên giấy, nút đang chọn tô navy) */
+.status-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.status-pick span { display: block; padding: 7px 16px; border: 1px solid var(--line); border-radius: 99px; cursor: pointer;
+  font: 500 11px var(--mono); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+.status-pick span:hover { background: var(--paper-hover); }
+.status-pick input:checked + span { background: var(--navy); border-color: var(--navy); color: var(--text); }
+/* Ô chỗ dừng, ngày drop, lý do (chỉ hiện khi chọn Drop) */
+.drop-fields { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
 
 /* Khung căn ảnh bìa: khung 2:3 bên trái, thanh phóng bên phải */
 .crop { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: 14px; }
@@ -62,7 +88,11 @@
 
 /* Điểm + ghi chú ngắn */
 .fields { display: grid; grid-template-columns: 130px 1fr; gap: 10px; }
-.field span { display: block; margin-bottom: 4px; font: 500 11px var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.fields.two { grid-template-columns: 1fr 1fr; }
+/* Thông tin phim: tên, đạo diễn, thể loại một dòng riêng; năm · số tập · số phút chung một hàng */
+.fields.film-fields { grid-template-columns: repeat(3, 1fr); }
+.film-fields .wide { grid-column: 1 / -1; }
+.field > span { display: block; margin-bottom: 4px; font: 500 11px var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
 
 /* Lời báo dưới các bước */
 .message { min-height: 1.5em; padding: 0 4px; font: 500 14px/1.5 var(--sans); color: var(--ink); }
@@ -99,6 +129,8 @@
 .card { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
 .card-cover { display: grid; place-items: center; aspect-ratio: 2/3; overflow: hidden; border-radius: 8px; background: var(--line); font: 500 40px var(--tall); color: var(--muted); }
 .card-cover img { width: 100%; height: 100%; object-fit: cover; }
+/* Phim: thẻ xem trước màu vàng như vé ở Thư viện */
+.card.film { background: var(--yellow); }
 .card .rating { font: 400 11px var(--mono); letter-spacing: 1px; color: var(--navy); }
 .card .rating.none { color: var(--muted); }
 .card h3 { font: 600 30px/1 var(--tall); overflow-wrap: anywhere; }

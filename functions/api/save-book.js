@@ -8,9 +8,13 @@
 //   GET  /api/save-book  -> kiểm tra chìa khóa có dùng được không (không ghi gì)
 //   POST /api/save-book  -> lưu sách. Gửi JSON:
 //     { slug: "ten-sach",
-//       notebook: "<html...>"            (file Kindle; bắt buộc với sách mới)
-//       cover: "base64 của ảnh JPEG"      (không bắt buộc)
-//       review: { links: [{url, text}], rating: "10", note_text: "", text: "bài review" } (không bắt buộc) }
+//       notebook: "<html...>"            (file Kindle; bắt buộc với truyện mới; phim thì không có)
+//       cover: "base64 của ảnh JPEG"      (không bắt buộc; phim mới thì bắt buộc = poster)
+//       review: { links: [{url, text}], rating: "10", note_text: "", text: "bài review",
+//                 type, status, from, to, stopped_at, drop_date,          (DECISIONS 24, đều không bắt buộc)
+//                 title, director, year, episodes, minutes, genre }       (chỉ phim; phim bắt buộc có title)
+//       drop: "lý do drop" (ghi file drop.md; chữ rỗng "" = xóa drop.md) (không bắt buộc) }
+//     Khóa nào không gửi thì giữ giá trị cũ trong review.md (sửa sách không làm mất ngày, trạng thái...).
 //   POST /api/save-book  -> xóa hẳn một cuốn: { slug: "ten-sach", delete: true }
 //     (xóa cả thư mục novels/ten-sach trong một lần lưu; vẫn lấy lại được từ lịch sử Git)
 
@@ -85,6 +89,46 @@ export function todayVN(now = new Date()) {
   return now.toLocaleDateString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
 }
 
+// Các khóa mới của review.md (truyện + phim, DECISIONS 24), theo thứ tự ghi vào file.
+export const ITEM_KEYS = ["type", "status", "from", "to", "stopped_at", "drop_date"];
+export const PHIM_KEYS = ["title", "director", "year", "episodes", "minutes", "genre"];
+const DATE_KEYS = ["from", "to", "drop_date"];
+const MAX_DROP_CHARS = 20000;
+
+// Kiểm tra một khóa mới, trả về giá trị đã dọn (chữ rỗng = không ghi dòng đó).
+function itemValue(key, value) {
+  const text = oneLine(value, key);
+  if (!text) return "";
+  if (text.includes("---") || text.length > 200) throw new UserError(`Ô ${key} không hợp lệ`);
+  if (key === "type" && !["truyen", "phim"].includes(text)) throw new UserError("Loại phải là truyện hoặc phim");
+  if (key === "status" && !["dang-doc", "xong", "drop"].includes(text)) throw new UserError("Trạng thái không hợp lệ");
+  if (DATE_KEYS.includes(key) && !/^\d{2}\/\d{2}\/\d{4}$/.test(text)) throw new UserError("Ngày phải dạng dd/mm/yyyy");
+  if (key === "year" && !/^\d{4}$/.test(text)) throw new UserError("Năm phải có 4 chữ số");
+  if ((key === "episodes" || key === "minutes") && !/^\d{1,5}$/.test(text)) throw new UserError("Số tập / số phút phải là số");
+  return text;
+}
+
+// Các dòng khóa mới. Mặc định (truyện, đã xong) thì không ghi, để file của sách cũ giữ y như trước.
+function itemLines(review) {
+  const type = itemValue("type", review.type) || "truyen";
+  const lines = [];
+  if (type === "phim") lines.push("type: phim");
+  const status = itemValue("status", review.status);
+  if (status && status !== "xong") lines.push(`status: ${status}`);
+  for (const key of ITEM_KEYS.slice(2)) {
+    const value = itemValue(key, review[key]);
+    if (value) lines.push(`${key}: ${value}`);
+  }
+  if (type === "phim") {
+    if (!itemValue("title", review.title)) throw new UserError("Phim cần có tên");
+    for (const key of PHIM_KEYS) {
+      const value = itemValue(key, review[key]);
+      if (value) lines.push(`${key}: ${value}`);
+    }
+  }
+  return lines;
+}
+
 // Tạo nội dung review.md đúng mẫu mà tools/books.js đọc.
 // date = ngày cập nhật (hôm nay); added = ngày thêm sách (sách mới: cũng là hôm nay).
 export function makeReviewMd(review, date, added = date) {
@@ -102,6 +146,7 @@ export function makeReviewMd(review, date, added = date) {
     if (!/^(10|[0-9])(\.[0-9])?$/.test(rating) || Number(rating) > 10) throw new UserError("Điểm phải từ 0 đến 10");
     lines.push(`rating: ${rating}`);
   }
+  lines.push(...itemLines(review));
   lines.push(`added: ${added}`);
   lines.push(`date: ${date}`);
   const text = String(review.text ?? "").trim();
@@ -149,23 +194,53 @@ function filesFromBody(body) {
     files.push({ path: `${dir}/review.md`, content: makeReviewMd(body.review, todayVN()), encoding: "utf-8" });
   }
 
-  if (!files.length) throw new UserError("Chưa có gì để lưu");
-  return { slug, dir, files };
+  // Lý do drop (drop.md): có chữ = ghi file; chữ rỗng = xóa file (xử lý trong handleSave).
+  let dropText = null;
+  if (body.drop != null) {
+    if (typeof body.drop !== "string") throw new UserError("Lý do drop không đúng dạng");
+    dropText = body.drop.trim();
+    if (dropText.length > MAX_DROP_CHARS) throw new UserError("Lý do drop quá dài");
+    if (dropText) files.push({ path: `${dir}/drop.md`, content: `${dropText}\n`, encoding: "utf-8" });
+  }
+
+  if (!files.length && dropText === null) throw new UserError("Chưa có gì để lưu");
+  return { slug, dir, files, dropText };
 }
 
-// Ngày thêm sách ghi trong review.md cũ trên GitHub ("added: dd/mm/yyyy"). Không có -> null.
-// Dùng khi sửa sách: ngày thêm giữ nguyên, chỉ ngày cập nhật đổi thành hôm nay.
-export async function readAdded(fetchFn, token, branch, dir) {
+// Đọc review.md cũ trên GitHub: { added: "dd/mm/yyyy" hoặc null, meta: { khóa: giá trị } }.
+// Chưa có file -> null. Dùng khi sửa: giữ ngày thêm sách và các khóa mới mà trang không gửi.
+export async function readOldReview(fetchFn, token, branch, dir) {
   const file = await github(fetchFn, token, "GET", `/contents/${dir}/review.md?ref=${branch}`);
-  if (!file?.content) return null;
-  let text;
+  if (!file) return null;
+  let text = "";
   try {
-    text = atob(String(file.content).replace(/\s/g, "")); // chỉ cần dòng "added:" (chữ số), không cần giải mã tiếng Việt
+    // GitHub gửi file dạng base64; giải mã ra chữ UTF-8 (tên phim có dấu tiếng Việt)
+    const bytes = Uint8Array.from(atob(String(file.content ?? "").replace(/\s/g, "")), (c) => c.charCodeAt(0));
+    text = new TextDecoder().decode(bytes);
   } catch {
-    return null;
+    text = "";
   }
-  const m = /^added:\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*$/m.exec(text.split("---")[0]);
-  return m ? m[1] : null;
+  const meta = {};
+  for (const line of text.split("---")[0].split("\n")) {
+    const colon = line.indexOf(":");
+    if (colon > 0) meta[line.slice(0, colon).trim()] = line.slice(colon + 1).trim();
+  }
+  const added = /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(meta.added ?? "") ? meta.added : null;
+  return { added, meta };
+}
+
+// Khóa mới của review: khóa nào trang gửi lên thì dùng giá trị mới, không gửi thì giữ giá trị cũ.
+function mergeReview(review, oldMeta) {
+  const merged = { ...review };
+  for (const key of [...ITEM_KEYS, ...PHIM_KEYS]) {
+    if (!(key in review) && oldMeta?.[key] != null) merged[key] = oldMeta[key];
+  }
+  return merged;
+}
+
+// GitHub có file này không (để biết có cần xóa drop.md cũ không)
+async function fileExists(fetchFn, token, branch, filePath) {
+  return Boolean(await github(fetchFn, token, "GET", `/contents/${filePath}?ref=${branch}`));
 }
 
 // Liệt kê mọi file trong một thư mục trên GitHub (kể cả thư mục con). Không có thư mục -> [].
@@ -270,20 +345,37 @@ export async function handleSave(request, env, fetchFn = fetch) {
       return json({ ok: true, message: "Đã xóa. Thư viện sẽ cập nhật sau khoảng 1–2 phút.", branch, commit: sha });
     }
 
-    const { slug, dir, files } = filesFromBody(body);
+    const { slug, dir, files, dropText } = filesFromBody(body);
+    const hasFile = (name) => files.some((f) => f.path.endsWith(`/${name}`));
 
-    // Sách mới (chưa có notebook trên GitHub) thì bắt buộc phải gửi kèm notebook.
-    if (!files.some((f) => f.path.endsWith("/notebook.html"))) {
-      const existing = await github(fetchFn, token, "GET", `/contents/${dir}/notebook.html?ref=${branch}`);
-      if (!existing) throw new UserError("Sách mới cần có file notebook");
+    // Truyện hay phim: theo review gửi lên, không gửi thì theo review.md cũ.
+    const old = await readOldReview(fetchFn, token, branch, dir);
+    const oldType = old?.meta.type === "phim" ? "phim" : "truyen";
+    const type = body.review && "type" in body.review ? (body.review.type === "phim" ? "phim" : "truyen") : oldType;
+    if (old && type !== oldType) throw new UserError("Không đổi được truyện thành phim (hoặc ngược lại)");
+    const notebookOnGithub = hasFile("notebook.html") || (await fileExists(fetchFn, token, branch, `${dir}/notebook.html`));
+
+    if (type === "phim") {
+      // Phim: không có file Kindle; phim mới cần review (tên phim) + poster.
+      if (notebookOnGithub) throw new UserError("Phim không có file notebook Kindle (thư mục này là một cuốn truyện)");
+      if (!old && (!body.review || !hasFile("cover.jpg"))) throw new UserError("Phim mới cần có tên phim và poster");
+    } else if (!notebookOnGithub) {
+      // Truyện mới (chưa có notebook trên GitHub) thì bắt buộc phải gửi kèm notebook.
+      throw new UserError("Sách mới cần có file notebook");
     }
 
-    // Sửa sách đã có: giữ ngày thêm sách cũ (để nút "Mới thêm" không đẩy cuốn vừa sửa lên đầu).
+    // Sửa: giữ ngày thêm sách cũ (để nút "Mới thêm" không đẩy cuốn vừa sửa lên đầu)
+    // và giữ các khóa mới (loại, trạng thái, ngày, thông tin phim) mà trang không gửi.
     const reviewFile = files.find((f) => f.path.endsWith("/review.md"));
     if (reviewFile) {
-      const added = await readAdded(fetchFn, token, branch, dir);
-      if (added) reviewFile.content = makeReviewMd(body.review, todayVN(), added);
+      reviewFile.content = makeReviewMd(mergeReview(body.review, old?.meta), todayVN(), old?.added ?? undefined);
     }
+
+    // Lý do drop để trống: xóa drop.md cũ (nếu có)
+    if (dropText === "" && (await fileExists(fetchFn, token, branch, `${dir}/drop.md`))) {
+      files.push({ path: `${dir}/drop.md`, delete: true });
+    }
+    if (!files.length) throw new UserError("Chưa có gì để lưu");
 
     const names = files.map((f) => f.path.split("/").pop()).join(", ");
     const sha = await commitFiles(fetchFn, token, branch, `Website: save book ${slug} (${names})`, files);

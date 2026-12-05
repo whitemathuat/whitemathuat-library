@@ -17,6 +17,21 @@ function statusTag(item) {
   return "";
 }
 
+// Chữ nhiều đoạn (review, lý do drop): đoạn cách nhau bằng dòng trống -> mỗi đoạn một <p>,
+// xuống dòng đơn -> <br>. cls: class của thẻ <p> (không bắt buộc). Chữ trống -> [].
+export function paragraphs(text, cls = "") {
+  const open = cls ? `<p class="${cls}">` : "<p>";
+  return String(text ?? "")
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => `${open}${escape(p).replace(/\n/g, "<br>")}</p>`);
+}
+
+// Dòng nhỏ khi drop: "dừng ở chương 12 · 08/11/2026" (chưa thoát ký tự; trống nếu không ghi gì).
+// Dùng cho thẻ "Vì sao drop" của truyện và lá thư "Vì sao drop" của phim.
+export const dropWhen = (item) => [item.stoppedAt && `dừng ở ${item.stoppedAt}`, item.dropDate].filter(Boolean).join(" · ");
+
 // item: một mục của readBooks() (books.js).
 // opts.kicker: chữ nhỏ trên tên ("sổ tay đọc" / "nhật ký xem phim").
 // opts.stats: 3 ô số, dạng [[số, chữ], ...] (số/chữ chưa thoát ký tự).
@@ -26,7 +41,10 @@ export function renderDetailHead(item, opts) {
   const tag = statusTag(item);
   // Có nhãn: điểm và nhãn chung một dòng. Không có: giữ đúng thẻ điểm như cũ.
   const rating = tag ? `<p class="rating-line">${tag} ${renderRating(item.rating)}</p>` : renderRating(item.rating);
-  const stats = opts.stats.map(([value, label]) => `      <li><b>${escape(value)}</b><span>${escape(label)}</span></li>`).join("\n");
+  // Số/chữ dài (vd thể loại "Tâm lý, chính kịch") thì chữ nhỏ lại cho vừa (class "long")
+  const stats = opts.stats
+    .map(([value, label]) => `      <li${String(value).length > 10 ? ' class="long"' : ""}><b>${escape(value)}</b><span>${escape(label)}</span></li>`)
+    .join("\n");
   const lines = [
     `<section class="book-head${item.status === "drop" ? " head-dropped" : ""}">`,
     `  <div class="book-cover">${opts.cover}</div>`,

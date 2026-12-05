@@ -48,10 +48,12 @@ export function bookStats(data) {
   return { chapters, highlights, notes };
 }
 
-// Sách đã có trong thư viện trùng tên thư mục hoặc trùng tên sách (không phân biệt hoa thường).
-export function findExisting(existing, slug, title) {
+// Sách/phim đã có trong thư viện trùng tên thư mục, hoặc trùng tên (không phân biệt hoa thường)
+// trong cùng loại: một truyện và phim chuyển thể của nó được trùng tên. Thiếu type = truyện.
+export function findExisting(existing, slug, title, type = "truyen") {
   const t = String(title ?? "").trim().toLowerCase();
-  return existing.find((b) => b.slug === slug || (t && b.title.trim().toLowerCase() === t)) ?? null;
+  const sameType = (b) => (b.type ?? "truyen") === type;
+  return existing.find((b) => b.slug === slug || (t && sameType(b) && b.title.trim().toLowerCase() === t)) ?? null;
 }
 
 // ---------- Link, điểm, review (giống luật của functions/api/save-book.js) ----------
@@ -59,25 +61,84 @@ export const MAX_REVIEW_CHARS = 50000;
 export const isValidUrl = (url) => /^https?:\/\/\S+$/.test(url);
 export const isValidRating = (r) => r === "" || (/^(10|[0-9])(\.[0-9])?$/.test(r) && Number(r) <= 10);
 
+// ---------- Ngày tháng (gõ tay dạng dd/mm/yyyy) ----------
+// Dọn ngày: "1/2/2026", "1.2.2026", "1-2-2026" -> "01/02/2026". Không đúng dạng thì để nguyên (đã bỏ khoảng trắng).
+export function cleanDate(text) {
+  const t = String(text ?? "").trim();
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t);
+  return m ? `${m[1].padStart(2, "0")}/${m[2].padStart(2, "0")}/${m[3]}` : t;
+}
+
+// Ngày có thật không (trống cũng được). Ví dụ "31/02/2026" là sai.
+export function isValidDate(text) {
+  if (text === "") return true;
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+  if (!m) return false;
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(y, mo - 1, d);
+  return y >= 1900 && y <= 2100 && date.getMonth() === mo - 1 && date.getDate() === d;
+}
+
+// "dd/mm/yyyy" -> số yyyymmdd để so ngày nào trước
+const dateNumber = (text) => {
+  const [d, m, y] = text.split("/");
+  return Number(y + m + d);
+};
+
+// ---------- Truyện / phim: trạng thái, ngày, thông tin phim (DECISIONS 24) ----------
+export const STATUSES = ["dang-doc", "xong", "drop"];
+
 // Dọn những gì người dùng gõ: bỏ dòng link trống, bỏ khoảng trắng thừa,
-// điểm "8,5" (dấu phẩy kiểu Việt) -> "8.5".
-export function cleanReview({ links = [], rating = "", note_text = "", text = "" }) {
+// điểm "8,5" (dấu phẩy kiểu Việt) -> "8.5", ngày "1/2/2026" -> "01/02/2026".
+// Không drop thì bỏ chỗ dừng + ngày drop; truyện thì bỏ thông tin phim; phim thì bỏ link + ghi chú ngắn.
+export function cleanReview({
+  links = [], rating = "", note_text = "", text = "",
+  type = "truyen", status = "xong", from = "", to = "", stopped_at = "", drop_date = "",
+  title = "", director = "", year = "", episodes = "", minutes = "", genre = "",
+}) {
+  const phim = type === "phim";
+  const drop = status === "drop";
+  const t = (v) => String(v ?? "").trim();
   return {
-    links: links
-      .map((l) => ({ url: String(l.url ?? "").trim(), text: String(l.text ?? "").trim() }))
-      .filter((l) => l.url || l.text),
-    rating: String(rating).trim().replace(",", "."),
-    note_text: String(note_text).trim(),
-    text: String(text).trim(),
+    links: phim
+      ? []
+      : links.map((l) => ({ url: t(l.url), text: t(l.text) })).filter((l) => l.url || l.text),
+    rating: t(rating).replace(",", "."),
+    note_text: phim ? "" : t(note_text),
+    text: t(text),
+    type: phim ? "phim" : "truyen",
+    status: STATUSES.includes(status) ? status : "xong",
+    from: cleanDate(from),
+    to: cleanDate(to),
+    stopped_at: drop ? t(stopped_at) : "",
+    drop_date: drop ? cleanDate(drop_date) : "",
+    title: phim ? t(title) : "",
+    director: phim ? t(director) : "",
+    year: phim ? t(year) : "",
+    episodes: phim ? t(episodes) : "",
+    minutes: phim ? t(minutes) : "",
+    genre: phim ? t(genre) : "",
   };
 }
 
 // Phần review còn sai gì? Trả về lời nhắc, hoặc "" nếu ổn. Nhận review đã qua cleanReview.
 export function reviewProblem(review) {
+  const phim = review.type === "phim";
+  if (phim && !review.title) return "Chưa nhập tên phim.";
   for (const link of review.links) {
     if (!link.url) return `Link “${link.text}” chưa có địa chỉ.`;
     if (!isValidUrl(link.url)) return `Địa chỉ link phải bắt đầu bằng https:// (đang là: ${link.url}).`;
   }
+  if (phim && review.year && !/^\d{4}$/.test(review.year)) return "Năm phải có 4 chữ số (ví dụ 2024).";
+  if (phim && review.episodes && !/^\d{1,5}$/.test(review.episodes)) return "Số tập chỉ gồm chữ số.";
+  if (phim && review.minutes && !/^\d{1,5}$/.test(review.minutes)) return "Số phút chỉ gồm chữ số.";
+  const dates = [["from", "Ngày bắt đầu"], ["to", "Ngày kết thúc"], ["drop_date", "Ngày drop"]];
+  for (const [key, label] of dates) {
+    if (!isValidDate(review[key])) return `${label} phải là ngày có thật, dạng dd/mm/yyyy (ví dụ 05/12/2026).`;
+  }
+  if (review.from && review.to && dateNumber(review.from) > dateNumber(review.to)) return "Ngày bắt đầu đang ở sau ngày kết thúc.";
+  const oneLine = ["title", "director", "genre", "stopped_at"].find((k) => review[k].includes("---") || review[k].length > 200);
+  if (oneLine) return "Một ô chữ quá dài hoặc có “---”.";
   if (!isValidRating(review.rating)) return "Điểm phải là số từ 0 đến 10 (ví dụ 8 hoặc 8.5).";
   if (review.text.length > MAX_REVIEW_CHARS) return "Bài review quá dài.";
   return "";
@@ -85,20 +146,39 @@ export function reviewProblem(review) {
 
 // Dữ liệu gửi lên /api/save-book. Review trống vẫn gửi: máy chủ tạo review.md có ngày hôm nay,
 // để sách mới (hoặc sách vừa sửa) đứng đầu thư viện.
-// Khi sửa sách: notebook / coverBase64 để trống (undefined) = giữ file cũ, không gửi.
-export function buildPayload({ slug, notebook, coverBase64, review = {} }) {
+// Khi sửa sách: notebook / coverBase64 / drop để trống (undefined) = giữ file cũ, không gửi.
+// drop = lý do drop (file drop.md); chữ rỗng "" = xóa drop.md cũ.
+export function buildPayload({ slug, notebook, coverBase64, review = {}, drop }) {
   const payload = { slug };
   if (notebook != null) payload.notebook = notebook;
   if (coverBase64 != null) payload.cover = coverBase64;
   payload.review = cleanReview(review);
+  if (drop != null) payload.drop = String(drop).trim();
   return payload;
+}
+
+// Lý do drop cần gửi không: chỉ khi khác bản cũ (sách mới: bản cũ là ""). Không drop thì lý do = "".
+// Trả về chữ cần gửi, hoặc undefined = không gửi.
+export function dropToSend(status, text, original = "") {
+  const now = status === "drop" ? String(text ?? "").trim() : "";
+  return now === original ? undefined : now;
+}
+
+// 3 ô số của phim (trang phim + xem trước ở trang Thêm sách): năm · tập hoặc phút · thể loại.
+// Thiếu thì "—". item có year, episodes, minutes, genre.
+export function phimStats(item) {
+  const length = item.episodes ? [item.episodes, "tập"] : item.minutes ? [item.minutes, "phút"] : ["—", "tập"];
+  return [[item.year || "—", "năm"], length, [item.genre || "—", "thể loại"]];
 }
 
 // Dữ liệu gửi lên /api/save-book để xóa hẳn một cuốn (nút "Xóa sách" khi sửa).
 export const deletePayload = (slug) => ({ slug, delete: true });
 
 // Câu hỏi lại trước khi xóa
-export const deleteQuestion = (title) => `Xóa hẳn cuốn “${title}”? Mất cả ghi chú, bìa, review.`;
+export const deleteQuestion = (title, type = "truyen") =>
+  type === "phim"
+    ? `Xóa hẳn phim “${title}”? Mất cả poster, review.`
+    : `Xóa hẳn cuốn “${title}”? Mất cả ghi chú, bìa, review.`;
 
 // ---------- Sửa sách đã có (trang add.html?sua=ten-thu-muc) ----------
 // Tên thư mục sách cần sửa, lấy từ địa chỉ trang. Không có hoặc sai luật -> "".
@@ -108,13 +188,19 @@ export function editSlugFromSearch(search) {
 }
 
 // review.md đã đọc (js/review.js) -> giá trị cho các ô nhập, đã dọn như cleanReview.
-export const reviewToForm = (review) =>
-  cleanReview({
-    links: review?.meta.links ?? [],
-    rating: review?.meta.rating ?? "",
-    note_text: review?.meta.note_text ?? "",
+// Gồm cả loại, trạng thái, ngày, chỗ dừng, thông tin phim (khóa nào thiếu thì để trống / mặc định).
+export function reviewToForm(review) {
+  const meta = review?.meta ?? {};
+  const keys = ["type", "status", "from", "to", "stopped_at", "drop_date", "title", "director", "year", "episodes", "minutes", "genre"];
+  const extra = Object.fromEntries(keys.filter((k) => meta[k] != null).map((k) => [k, meta[k]]));
+  return cleanReview({
+    links: meta.links ?? [],
+    rating: meta.rating ?? "",
+    note_text: meta.note_text ?? "",
     text: review?.text ?? "",
+    ...extra,
   });
+}
 
 // Hai bản review (đã dọn) có giống hệt nhau không
 export const sameReview = (a, b) => JSON.stringify(a) === JSON.stringify(b);

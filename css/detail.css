@@ -82,8 +82,25 @@
 .info-card .drop-when { margin-bottom: 10px; }
 .drop-reason { font: italic 500 17px/1.6 var(--hand); color: var(--note-ink); }
 
+/* Trang phim (templates/phim.html, DECISIONS 22, 26): poster viền vàng như vé phim,
+   ô số chữ dài (thể loại) nhỏ lại, bên dưới là lá thư trên giấy kẻ dòng nhạt */
+.film .book-cover img { border-color: var(--yellow); }
+.film .stats { flex-wrap: wrap; row-gap: 12px; }
+.stats li.long b { padding-top: 14px; font-size: 26px; line-height: 1.15; }
+.letters { display: flex; flex-direction: column; gap: 18px; }
+.letter { padding: 40px 54px 44px; border-radius: 16px; color: var(--ink); box-shadow: var(--shadow);
+  background: var(--paper) repeating-linear-gradient(180deg, transparent 0 31px, var(--loan-rule) 31px 32px); }
+.letter h2 { font: 600 44px/1 var(--tall); color: var(--navy); }
+.letter .letter-date { margin: 6px 0 22px; font: 400 11px var(--mono); letter-spacing: 2px; color: var(--muted); }
+.letter p { max-width: 720px; margin-bottom: 16px; font: 400 17px/1.85 var(--sans); }
+.letter .sign { font: italic 500 18px var(--hand); color: var(--note-ink); }
+.letter .muted { font: 400 12px var(--mono); }
+
 /* Điện thoại: mọi thứ xếp 1 cột, danh sách chương thành ô cuộn nhỏ ở trên */
 @media (max-width: 760px) {
+  .letter { padding: 28px 22px; }
+  .letter h2 { font-size: 36px; }
+  .letter p { font-size: 16px; }
   .book { padding: 20px 16px 10px; }
   .book-head { grid-template-columns: 1fr; gap: 24px; }
   .book-cover { width: 170px; margin: 0 auto; }

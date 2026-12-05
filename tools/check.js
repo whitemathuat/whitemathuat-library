@@ -15,6 +15,7 @@
 // 11. Trang Cài đặt + settings.json + chức năng "Lưu cài đặt" (functions/api/save-settings.js) (tools/check_settings.js).
 // 12. Trang Đang đọc: đọc EPUB, kệ sách, gửi/lưu/xóa sách trên máy chủ (tools/check_dang_doc.js).
 // 13. Trang từng truyện: đầu trang chung, ngày đọc, drop ("Vì sao drop"), thoát ký tự (tools/check_detail.js).
+// 14. Trang từng phim + đường đi của một phim từ thư viện tới trang phim, đọc notebook bỏ qua phim (tools/check_phim.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -32,6 +33,7 @@ import { checkLocation } from "./check_location.js";
 import { checkSettings } from "./check_settings.js";
 import { checkDangDoc } from "./check_dang_doc.js";
 import { checkDetail } from "./check_detail.js";
+import { checkPhim } from "./check_phim.js";
 
 const errors = [];
 const MAX_COVER_KB = 300; // ảnh bìa nặng hơn mức này là chưa thu nhỏ
@@ -59,8 +61,8 @@ function checkBuild() {
 function checkBooks() {
   for (const book of listDirs(NOVELS_DIR)) {
     const dir = path.join(NOVELS_DIR, book);
-    // Phim (review.md "type: phim", DECISIONS 24): chỉ cần review.md + cover.jpg (poster)
-    const needed = isPhimFolder(dir) ? ["review.md", "cover.jpg"] : ["notes.json", "cover.jpg", "index.html"];
+    // Phim (review.md "type: phim", DECISIONS 24, 26): review.md + cover.jpg (poster) + trang index.html
+    const needed = isPhimFolder(dir) ? ["review.md", "cover.jpg", "index.html"] : ["notes.json", "cover.jpg", "index.html"];
     for (const name of needed) {
       if (!fs.existsSync(path.join(dir, name))) errors.push(`Sách '${book}' thiếu file ${name}`);
     }
@@ -156,6 +158,7 @@ errors.push(...checkHome());
 errors.push(...checkLibrary());
 errors.push(...checkLocation());
 errors.push(...checkDetail());
+errors.push(...checkPhim());
 errors.push(...(await checkSettings()));
 errors.push(...(await checkDangDoc()));
 

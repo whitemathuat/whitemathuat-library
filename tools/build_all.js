@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { buildHome } from "./build_home.js";
 import { buildLibrary } from "./build_library.js";
 import { buildDetail } from "./build_detail.js";
+import { buildPhim } from "./build_phim.js";
 import { buildAdd } from "./build_add.js";
 import { buildSettings } from "./build_settings.js";
 import { buildDangDoc } from "./build_dang_doc.js";
@@ -14,6 +15,8 @@ export function buildAll() {
   buildLibrary();
   console.log("--- Trang từng cuốn sách ---");
   buildDetail();
+  console.log("--- Trang từng phim ---");
+  buildPhim();
   console.log("--- Trang Thêm sách ---");
   buildAdd();
   console.log("--- Trang Cài đặt ---");
