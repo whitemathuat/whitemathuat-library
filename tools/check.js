@@ -10,7 +10,7 @@
 // 6. Trang "Thêm sách" đặt tên thư mục đúng và gửi dữ liệu máy chủ nhận được (tools/check_add.js).
 // 7. Đọc file Kindle lấy đúng chương con (sách có chương con) (tools/check_notebook.js).
 // 8. Trang chủ: "câu của hôm nay" lấy đúng câu của các sách hiện có, mỗi ngày một câu (tools/check_home.js).
-// 9. Trang thư viện: nút "Mới thêm" / "A → Z" xếp đúng, mỗi sách có ngày thêm (tools/check_library.js).
+// 9. Trang thư viện: nút lọc Truyện/Phim, nút "Mới thêm" / "A → Z", thẻ truyện/phim/drop (tools/check_library.js).
 // 10. Trang sách: đọc cài đặt "Hiện vị trí highlight", mỗi ghi chú có dòng vị trí (tools/check_location.js).
 // 11. Trang Cài đặt + settings.json + chức năng "Lưu cài đặt" (functions/api/save-settings.js) (tools/check_settings.js).
 // 12. Trang Đang đọc: đọc EPUB, kệ sách, gửi/lưu/xóa sách trên máy chủ (tools/check_dang_doc.js).
@@ -20,6 +20,7 @@ import path from "node:path";
 import { ROOT_DIR, NOVELS_DIR, listDirs, readText } from "./utils.js";
 import { buildAll } from "./build_all.js";
 import { parseNotebook } from "./parse_notebook.js";
+import { isPhimFolder } from "./books.js";
 import { checkLogin } from "./check_login.js";
 import { checkSave } from "./check_save.js";
 import { checkAdd } from "./check_add.js";
@@ -56,7 +57,9 @@ function checkBuild() {
 function checkBooks() {
   for (const book of listDirs(NOVELS_DIR)) {
     const dir = path.join(NOVELS_DIR, book);
-    for (const name of ["notes.json", "cover.jpg", "index.html"]) {
+    // Phim (review.md "type: phim", DECISIONS 24): chỉ cần review.md + cover.jpg (poster)
+    const needed = isPhimFolder(dir) ? ["review.md", "cover.jpg"] : ["notes.json", "cover.jpg", "index.html"];
+    for (const name of needed) {
       if (!fs.existsSync(path.join(dir, name))) errors.push(`Sách '${book}' thiếu file ${name}`);
     }
     // Ảnh bìa quá nặng làm trang mở chậm trên điện thoại -> nhắc chạy npm run covers

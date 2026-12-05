@@ -2,7 +2,7 @@
 // Trang chủ có: số sách/chương/highlight/ghi chú, link tới sách mới nhất, và "câu của hôm nay".
 import path from "node:path";
 import { ROOT_DIR, readText, writeText, fillTemplate, escape } from "./utils.js";
-import { readBooks } from "./books.js";
+import { readTruyen } from "./books.js";
 import { icons, renderNav, renderFooter } from "./layout.js";
 
 const bookPage = (book) => `novels/${book.slug}/index.html`;
@@ -58,7 +58,7 @@ function quoteScript(choices) {
 }
 
 export function buildHome() {
-  const books = readBooks(); // mới nhất đứng đầu
+  const books = readTruyen(); // mới nhất đứng đầu
   const sum = (key) => books.reduce((total, book) => total + book[key], 0);
 
   const choices = quoteChoices(books);

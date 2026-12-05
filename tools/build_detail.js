@@ -2,7 +2,7 @@
 // Trang có 2 tab: "Annotation" (ghi chú theo chương, từ notes.json) và "Thông tin" (từ review.md).
 import path from "node:path";
 import { ROOT_DIR, NOVELS_DIR, readText, writeText, fillTemplate, escape } from "./utils.js";
-import { readBooks, parseReview } from "./books.js";
+import { readTruyen, parseReview } from "./books.js";
 import { renderNav, renderFooter, renderRating } from "./layout.js";
 
 // Mã của chương i (dùng cho link "Theo chương" nhảy tới chương đó)
@@ -104,7 +104,7 @@ function renderInfo(review) {
 
 export function buildDetail() {
   const template = readText(path.join(ROOT_DIR, "templates", "detail.html"));
-  for (const book of readBooks()) {
+  for (const book of readTruyen()) {
     const bookDir = path.join(NOVELS_DIR, book.slug);
     const sections = book.data.sections ?? [];
     const html = fillTemplate(template, {

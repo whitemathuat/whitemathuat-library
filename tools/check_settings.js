@@ -7,7 +7,7 @@
 // Trả về danh sách lỗi (rỗng = ổn). Được gọi từ check.js, sau khi đã dựng lại trang.
 import path from "node:path";
 import { ROOT_DIR, NOVELS_DIR, readText } from "./utils.js";
-import { readBooks } from "./books.js";
+import { readTruyen } from "./books.js";
 import { fakeGithub } from "./check_save.js";
 import { handleSettings } from "../functions/api/save-settings.js";
 
@@ -77,7 +77,7 @@ export async function checkSettings() {
     ["books/index.html", "../"],
     ["books/add.html", "../"],
     ["settings/index.html", "../"],
-    ...readBooks().map((b) => [`novels/${b.slug}/index.html`, "../../"]),
+    ...readTruyen().map((b) => [`novels/${b.slug}/index.html`, "../../"]),
   ];
   for (const [name, prefix] of pages) {
     const html = readText(path.join(ROOT_DIR, name));

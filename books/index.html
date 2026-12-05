@@ -21,8 +21,12 @@
   <h1>thư viện.</h1>
   <p class="script">mỗi cuốn là một xấp ghi chú nhỏ.</p>
   <div class="head-row">
-    <p class="count">Tất cả · 4 cuốn</p>
-    <div class="sort" role="group" aria-label="Sắp xếp sách">
+    <div class="filter" role="group" aria-label="Lọc truyện / phim">
+      <button type="button" data-filter="all" aria-pressed="true">Tất cả · 4</button>
+      <button type="button" data-filter="truyen" aria-pressed="false">Truyện · 4</button>
+      <button type="button" data-filter="phim" aria-pressed="false">Phim · 0</button>
+    </div>
+    <div class="sort" role="group" aria-label="Sắp xếp">
       <button type="button" data-sort="new" aria-pressed="true">Mới thêm</button>
       <button type="button" data-sort="az" aria-pressed="false">A → Z</button>
     </div>
@@ -30,45 +34,36 @@
   </div>
 </header>
 <div class="grid" id="book-grid">
-<a class="card" data-new="0" data-az="0" href="../novels/chim-hong-hac/index.html">
-  <div class="card-cover"><img src="../novels/chim-hong-hac/cover.jpg" alt="Bìa Chim Hồng Hạc Côn Đồ" loading="lazy"></div>
+<a class="card loan" data-type="truyen" data-new="0" data-az="0" href="../novels/chim-hong-hac/index.html">
+  <img class="card-cover" src="../novels/chim-hong-hac/cover.jpg" alt="Bìa Chim Hồng Hạc Côn Đồ" loading="lazy">
   <span class="rating none">chưa chấm</span>
   <h3>Chim Hồng Hạc Côn Đồ</h3>
   <p class="author">Trường Tri Oán</p>
-  <p class="card-stats"><span><b>97</b> highlight</span><span><b>76</b> ghi chú</span><span><b>41</b> chương</span></p>
-  <span class="tag">Sách</span>
+  <p class="meta"><span class="nw"><b>97</b> highlight</span> · <span class="nw"><b>76</b> ghi chú</span><br><span class="status s-xong">Đã xong</span></p>
 </a>
-<a class="card" data-new="1" data-az="2" href="../novels/giam-cam-trong-dem-dai/index.html">
-  <div class="card-cover"><img src="../novels/giam-cam-trong-dem-dai/cover.jpg" alt="Bìa Giam Cầm Trong Đêm Dài" loading="lazy"></div>
+<a class="card loan" data-type="truyen" data-new="1" data-az="2" href="../novels/giam-cam-trong-dem-dai/index.html">
+  <img class="card-cover" src="../novels/giam-cam-trong-dem-dai/cover.jpg" alt="Bìa Giam Cầm Trong Đêm Dài" loading="lazy">
   <span class="rating none">chưa chấm</span>
   <h3>Giam Cầm Trong Đêm Dài</h3>
   <p class="author">Mạch Hương Kê Ni</p>
-  <p class="card-stats"><span><b>168</b> highlight</span><span><b>137</b> ghi chú</span><span><b>70</b> chương</span></p>
-  <span class="tag">Sách</span>
+  <p class="meta"><span class="nw"><b>168</b> highlight</span> · <span class="nw"><b>137</b> ghi chú</span><br><span class="status s-xong">Đã xong</span></p>
 </a>
-<a class="card" data-new="2" data-az="3" href="../novels/unknown-lover/index.html">
-  <div class="card-cover"><img src="../novels/unknown-lover/cover.jpg" alt="Bìa Unknown Lover" loading="lazy"></div>
+<a class="card loan" data-type="truyen" data-new="2" data-az="3" href="../novels/unknown-lover/index.html">
+  <img class="card-cover" src="../novels/unknown-lover/cover.jpg" alt="Bìa Unknown Lover" loading="lazy">
   <span class="rating">★ 10 / 10</span>
   <h3>Unknown Lover</h3>
   <p class="author">Cinzano 505</p>
-  <p class="card-stats"><span><b>159</b> highlight</span><span><b>142</b> ghi chú</span><span><b>33</b> chương</span></p>
-  <span class="tag">Sách</span>
+  <p class="meta"><span class="nw"><b>159</b> highlight</span> · <span class="nw"><b>142</b> ghi chú</span><br><span class="status s-xong">Đã xong</span></p>
 </a>
-<a class="card" data-new="3" data-az="1" href="../novels/even-better/index.html">
-  <div class="card-cover"><img src="../novels/even-better/cover.jpg" alt="Bìa Even Better" loading="lazy"></div>
+<a class="card loan" data-type="truyen" data-new="3" data-az="1" href="../novels/even-better/index.html">
+  <img class="card-cover" src="../novels/even-better/cover.jpg" alt="Bìa Even Better" loading="lazy">
   <span class="rating">★ 10 / 10</span>
   <h3>Even Better</h3>
   <p class="author">peachhplease</p>
-  <p class="card-stats"><span><b>80</b> highlight</span><span><b>35</b> ghi chú</span><span><b>21</b> chương</span></p>
-  <span class="tag">Sách</span>
+  <p class="meta"><span class="nw"><b>80</b> highlight</span> · <span class="nw"><b>35</b> ghi chú</span><br><span class="status s-xong">Đã xong</span></p>
 </a>
-<div class="card soon">
-  <div class="card-cover"><span>Phim</span></div>
-  <h3>Phim</h3>
-  <p class="author">Kệ này sắp có</p>
-  <span class="tag">Sắp có</span>
 </div>
-</div>
+<p class="empty" id="grid-empty" hidden>Chưa có gì ở mục này.</p>
 </main>
 <footer class="foot">
   <div><b>white đọc gây</b><p>cả đời cống hiến cho nền gây học.</p></div>

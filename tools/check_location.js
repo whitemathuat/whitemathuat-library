@@ -3,7 +3,7 @@
 // Trả về danh sách lỗi (rỗng = ổn). Được gọi từ check.js, sau khi đã dựng lại trang.
 import path from "node:path";
 import { ROOT_DIR, NOVELS_DIR, readText } from "./utils.js";
-import { readBooks } from "./books.js";
+import { readTruyen } from "./books.js";
 
 export function checkLocation() {
   const errors = [];
@@ -12,7 +12,7 @@ export function checkLocation() {
     errors.push('css/detail.css thiếu luật ".hide-loc .loc" (ẩn vị trí)');
   }
   // Mỗi trang sách: có 2 script (settings.js trước), KHÔNG còn nút "Ẩn vị trí" cũ, mỗi ghi chú có dòng vị trí
-  for (const b of readBooks()) {
+  for (const b of readTruyen()) {
     const html = readText(path.join(NOVELS_DIR, b.slug, "index.html"));
     const name = `novels/${b.slug}/index.html`;
     if (html.includes('id="loc-toggle"')) errors.push(`${name}: vẫn còn nút "Ẩn vị trí" cũ`);

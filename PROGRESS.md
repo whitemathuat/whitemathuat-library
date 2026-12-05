@@ -21,7 +21,9 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 - "Cài đặt" page (on `dev`, DECISIONS 19): gear icon in the top menu of every page; switch "Hiện vị trí highlight" saved to `settings.json` on GitHub, shared by all devices (other devices after 1–2 min, this one at once). Replaces the "Ẩn vị trí" button of DECISIONS 18. Checked by machine (desktop + 375 px, fake save); a real save on the dev preview not yet tried.
 - Kindle Bookmarks (on `dev`): bookmark lines (no text) are skipped; before, they stole the next heading and broke highlight+note pairs (Giam Cầm Trong Đêm Dài re-parsed: 137 pairs, 0 loose notes).
 
-- Truyện + phim (2026-12-05): only these two (Anime/Manga/Game shelves removed). Design chosen = DECISIONS 22 (mockups in `docs/design-truyen-phim/`); nothing built yet.
+- Truyện + phim (2026-12-05): only these two (Anime/Manga/Game shelves removed). Design chosen = DECISIONS 22 (mockups in `docs/design-truyen-phim/`). 3 steps:
+  - Step 1 DONE on branch `truyen-phim` (DECISIONS 24), NOT yet merged into `dev`: new `review.md` keys (type, status, dates, drop, film info) read by `tools/books.js`; library page = filter Tất cả / Truyện / Phim + loan cards (truyện) / ticket cards (phim), drop look. The 4 books show as truyện, Đã xong. Checked by machine (fixture with phim + drop, desktop + 375 px screenshots); not yet seen by the user.
+  - Steps 2–3: detail pages (truyện drop + dates, phim page) and Thêm/Sửa fields for the new keys. Until the phim page exists, a phim folder in `novels/` would give a broken library link (check fails).
 
 - "Đang đọc" listening page (DECISIONS 20, plan + design OK'd 2026-12-05). 4 steps, one plan each:
   - Step A DONE on `dev` (DECISIONS 21): menu "Đang đọc" → shelf `dang-doc/index.html` ("↑ Tải EPUB": file + language, preview of title/author/chapters/cover, "Lưu lên kệ"); click a book → `dang-doc/doc.html?sach=<slug>` (chapter list + chapter text, prev/next, "Xóa khỏi kệ"). Checked by machine (fake GitHub, desktop + 375 px screenshots with test EPUBs); a real upload on the dev preview not yet tried. Shelf is empty for now.
@@ -30,7 +32,7 @@ Short status page: rewrite it, do not append a diary. Verification details go in
   - Step D: backup voice sources (Azure, Google Cloud, Gemini, Cloudflare Workers AI, browser) with usage counting (stop at 90%) and a usage table on the Cài đặt page; step-by-step guide for the user to make each key (never in chat).
 
 ## Next steps
-0. User picks how to split Truyện / Phim; then plan + build it.
+0. Truyện + phim: user looks at Step 1 (branch `truyen-phim`), then merge into `dev`; Steps 2–3 next.
 0b. User tries Step A on the dev preview: upload a real EPUB (Vietnamese; a big one near 25 MB too), wait 1–2 min, open it, switch chapters, try "Xóa khỏi kệ" on a test book. Then "Đang đọc" steps B → D, in order.
 1. User tries adding (3a+3b), editing (3c) and deleting (DECISIONS 15) a book on the dev preview, the sort buttons and the "Cài đặt" page (switch off, then open a book on another device after 1–2 min) (real phone: two-finger zoom was not tested by machine; a real save of an edit and a real delete were not tested; delete a test book, e.g. add one first).
 2. `/len-mang` when the user wants.

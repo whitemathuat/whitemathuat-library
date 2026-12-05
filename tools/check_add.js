@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT_DIR, NOVELS_DIR, listDirs, readText } from "./utils.js";
-import { readBooks } from "./books.js";
+import { readTruyen } from "./books.js";
 import {
   slugify, isValidSlug, findExisting, bookStats, buildPayload, base64Bytes, cleanReview, reviewProblem,
   CROP_W, CROP_H, startView, zoomView, moveView, cropRect,
@@ -28,7 +28,7 @@ export async function checkAdd() {
   };
 
   // Ô xem trước đếm chương, highlight, ghi chú giống hệt trang Thư viện (tính cả chương con)
-  for (const book of readBooks()) {
+  for (const book of readTruyen()) {
     const stats = bookStats(book.data);
     expect(`số chương xem trước của ${book.slug}`, stats.chapters.length, book.chapters);
     expect(`số highlight xem trước của ${book.slug}`, stats.highlights, book.highlights);
@@ -134,7 +134,7 @@ export async function checkAdd() {
 
   // Mọi sách đang có: trang sửa điền sẵn được review cũ mà không báo sai,
   // và trang sách có nút "Sửa" trỏ đúng sách
-  for (const b of readBooks()) {
+  for (const b of readTruyen()) {
     const form = reviewToForm(parseReview(path.join(NOVELS_DIR, b.slug)));
     expect(`sửa: review cũ của ${b.slug} hợp lệ`, reviewProblem(form), "");
     const detail = path.join(NOVELS_DIR, b.slug, "index.html");
@@ -184,7 +184,7 @@ export async function checkAdd() {
   if (fs.existsSync(page)) {
     const m = readText(page).match(/<script type="application\/json" id="existing-books">([\s\S]*?)<\/script>/);
     const inPage = m ? JSON.parse(m[1]).map((b) => b.slug).join(",") : "(không thấy)";
-    const real = readBooks().map((b) => b.slug).sort().join(",");
+    const real = readTruyen().map((b) => b.slug).sort().join(",");
     expect("danh sách sách đã có", inPage, real);
   }
 

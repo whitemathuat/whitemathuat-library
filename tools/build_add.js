@@ -4,14 +4,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT_DIR, readText, writeText, fillTemplate } from "./utils.js";
-import { readBooks } from "./books.js";
+import { readTruyen } from "./books.js";
 import { renderNav, renderFooter } from "./layout.js";
 
 const BOOKS_DIR = path.join(ROOT_DIR, "books");
 
 export function buildAdd() {
   // Xếp theo tên thư mục để trang không đổi khi chỉ đổi ngày cập nhật
-  const existing = readBooks()
+  const existing = readTruyen()
     .map((b) => ({ slug: b.slug, title: b.title }))
     .sort((a, b) => (a.slug < b.slug ? -1 : 1));
   // "<" đổi thành < để tên sách không thể đóng thẻ <script> sớm

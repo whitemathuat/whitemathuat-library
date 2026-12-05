@@ -22,6 +22,13 @@
   --pink: #e389ad;
   --yellow: #f6e7a1;
   --highlight: #eee8f3; /* màu bút dạ quang tô highlight (người dùng chọn) */
+  /* Thẻ thư viện: thẻ mượn sách (truyện) và vé phim (DECISIONS 22) */
+  --loan-rule: rgba(127, 146, 199, .12); /* dòng kẻ rất nhạt trên thẻ mượn */
+  --loan-hole: #b3b0d6;                  /* lỗ tròn nhỏ đầu thẻ mượn */
+  --hole-shadow: rgba(0, 0, 0, .2);     /* bóng trong lỗ tròn */
+  --ticket-notch: #aeaad3;               /* khuyết tròn hai bên vé (gần màu nền trời) */
+  --ticket-tear: rgba(29, 42, 92, .3);   /* đường xé nét đứt trên vé */
+  --chip-line: rgba(255, 255, 255, .6);  /* viền nút lọc trên nền trời */
   /* Lời báo trên trang Thêm sách */
   --error: #a8325e;
   --ok: #2f6b4f;

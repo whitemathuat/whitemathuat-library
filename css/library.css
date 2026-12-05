@@ -1,57 +1,79 @@
-/* Trang thư viện, kiểu 2a: tiêu đề to trên nền trời, bên dưới là lưới thẻ giấy,
-   mỗi thẻ một cuốn sách (bìa, điểm, tên, tác giả, số highlight/ghi chú/chương).
-   Kệ "sắp có" (Phim) hiện mờ, chưa bấm được. Màu lấy từ theme.css. */
+/* Trang thư viện, kiểu 2a: tiêu đề to trên nền trời, nút lọc Tất cả / Truyện / Phim,
+   bên dưới là lưới thẻ hẹp (DECISIONS 22): truyện = thẻ mượn sách, phim = vé xem phim.
+   Màu lấy từ theme.css. */
 
 .library { max-width: 1180px; margin: 0 auto; padding: 30px 24px 20px; }
 
 /* Đầu trang */
 .page-head h1 { font: 500 110px/.9 var(--tall); letter-spacing: -1px; color: var(--title); }
 .page-head .script { margin-top: 6px; font: italic 500 21px/1.5 var(--hand); color: var(--script); }
-.page-head .head-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 24px 0 28px; }
-.page-head .count { display: inline-block; padding-bottom: 4px; border-bottom: 1px solid; font: 500 11px var(--mono); letter-spacing: 2px; text-transform: uppercase; }
+.page-head .head-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 24px 0 28px; }
 
 /* Nút "+ Thêm sách" (mở books/add.html) */
 .add-book { flex-shrink: 0; padding: 8px 16px; border-radius: 99px; background: var(--navy); color: var(--text); font: 500 11px var(--mono); letter-spacing: 2px; text-transform: uppercase; }
 .add-book:hover { background: var(--navy-hover); }
 
-/* Nút xếp sách "Mới thêm" / "A → Z" (js/library-sort.js): chữ nhỏ, nút đang chọn có gạch chân */
-.page-head .head-row { flex-wrap: wrap; }
+/* Nút lọc "Tất cả / Truyện / Phim": viên thuốc viền trắng, nút đang chọn nền navy */
+.filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter button { padding: 7px 16px; border: 1px solid var(--chip-line); border-radius: 99px; background: none; color: inherit; cursor: pointer;
+  font: 500 11px var(--mono); letter-spacing: 2px; text-transform: uppercase; }
+.filter button:hover { border-color: var(--text); }
+.filter button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); }
+
+/* Nút xếp "Mới thêm" / "A → Z" (js/library-sort.js): chữ nhỏ, nút đang chọn có gạch chân */
 .sort { display: flex; gap: 14px; margin-left: auto; }
 .sort button { padding: 4px 0; border: 0; border-bottom: 1px solid transparent; background: none; color: inherit; opacity: .65; cursor: pointer;
   font: 500 11px var(--mono); letter-spacing: 2px; text-transform: uppercase; }
 .sort button:hover { opacity: 1; }
 .sort button[aria-pressed="true"] { opacity: 1; border-bottom-color: currentColor; }
 
-/* Lưới thẻ: tự chia cột theo bề ngang màn hình */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+/* Lưới thẻ hẹp (~190 px), mọi thẻ trong một hàng cao bằng nhau */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 190px)); gap: 22px; align-items: stretch; }
+.empty { padding: 20px 0; font: italic 500 18px var(--hand); color: var(--script); }
 
-/* Thẻ giấy một cuốn sách, nhích lên nhẹ khi rê chuột */
-.card { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--paper); color: var(--ink); border-radius: 16px; box-shadow: var(--shadow); transition: transform .25s; }
+/* Khung chung cho cả 2 loại thẻ: cùng lề, cùng khoảng cách, bìa 2:3; rê chuột thì nhích lên + nghiêng nhẹ */
+.card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 26px 14px 14px; color: var(--ink); box-shadow: var(--shadow); transition: transform .25s; }
 a.card:hover { transform: translateY(-4px) rotate(-.5deg); }
-.card-cover { aspect-ratio: 4/5; overflow: hidden; border-radius: 8px; background: var(--line); }
-.card-cover img { width: 100%; height: 100%; object-fit: cover; }
-.card h3 { font: 600 30px/1 var(--tall); overflow-wrap: anywhere; }
-.author { font: italic 500 16px var(--hand); color: var(--muted); }
+.card-cover { width: 100%; aspect-ratio: 2/3; border-radius: 8px; object-fit: cover; background: var(--line); }
+.card h3 { font: 600 24px/1 var(--tall); overflow-wrap: anywhere; }
+.author { font: italic 500 14px var(--hand); color: var(--muted); }
 .rating { font: 400 11px var(--mono); letter-spacing: 1px; color: var(--navy); }
 .rating.none { color: var(--muted); }
-.card-stats { display: flex; flex-wrap: wrap; gap: 2px 12px; padding-top: 8px; border-top: 1px dashed var(--line); font: 400 11px var(--mono); color: var(--muted); }
-.card-stats b { color: var(--ink); }
-.tag { align-self: flex-start; padding: 2px 8px; border: 1px solid var(--line); border-radius: 99px; font: 500 10px var(--mono); letter-spacing: 2px; text-transform: uppercase; }
+.meta { margin-top: auto; padding-top: 8px; font: 400 11px/1.7 var(--mono); color: var(--muted); }
+.meta b { color: var(--ink); }
+.nw { white-space: nowrap; }
+/* Nhãn trạng thái nhỏ ở đáy thẻ: "Đã xong" viền mảnh, "Đang đọc/Đang xem" nền navy */
+.status { display: inline-block; margin-top: 4px; padding: 0 8px; border: 1px solid var(--muted); border-radius: 99px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+.status.s-dang-doc { border-color: var(--navy); background: var(--navy); color: var(--paper); }
 
-/* Kệ "sắp có": bìa sọc chéo, chữ hồng, cả thẻ mờ đi */
-.card.soon { opacity: .75; }
-.soon .card-cover { display: grid; place-items: center; font: 500 52px var(--tall); color: var(--pink);
-  background: repeating-linear-gradient(-45deg, var(--paper-hover) 0 8px, var(--line) 8px 16px); }
+/* Thẻ mượn sách (truyện): giấy kem, dòng kẻ rất nhạt, lỗ tròn nhỏ ở đầu thẻ */
+.loan { border-radius: 6px; background: var(--paper) repeating-linear-gradient(180deg, transparent 0 23px, var(--loan-rule) 23px 24px); }
+.loan::before { content: ""; position: absolute; top: 9px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--loan-hole); box-shadow: inset 0 1px 2px var(--hole-shadow); }
+.loan .meta { border-top: 1px solid var(--line); }
+
+/* Vé phim: vàng kem, đường xé nét đứt, 2 khuyết tròn hai bên đúng ngang đường xé */
+.ticket { border-radius: 14px; background: var(--yellow); }
+.ticket .meta { position: relative; border-top: 2px dashed var(--ticket-tear); }
+.ticket .meta::before, .ticket .meta::after { content: ""; position: absolute; top: -10px; width: 18px; height: 18px; border-radius: 50%; background: var(--ticket-notch); }
+.ticket .meta::before { left: -23px; }  /* -23 = lề thẻ 14 + nửa khuyết 9 */
+.ticket .meta::after { right: -23px; }
+
+/* Drop: bìa đen trắng, tên mờ đi, nhãn "DROP" ở góc bìa */
+.drop .card-cover { filter: grayscale(1) contrast(.9); opacity: .6; }
+.drop h3, .drop .author { opacity: .6; }
+.drop-label { position: absolute; top: 34px; left: 22px; z-index: 1; padding: 3px 10px; border-radius: 99px; background: var(--ink); color: var(--paper); font: 600 10px var(--mono); letter-spacing: 2px; }
 
 /* Điện thoại: tiêu đề nhỏ lại, 2 thẻ một hàng */
 @media (max-width: 760px) {
   .library { padding: 20px 16px 10px; }
   .page-head h1 { font-size: 72px; }
   .page-head .script { font-size: 18px; }
-  .sort { order: 3; width: 100%; margin-left: 0; } /* nút xếp xuống hàng riêng, dưới "Tất cả · n cuốn" */
+  .sort { order: 3; width: 100%; margin-left: 0; } /* nút xếp xuống hàng riêng, dưới nút lọc */
+  .filter button { padding: 6px 11px; letter-spacing: 1px; }
   .grid { grid-template-columns: 1fr 1fr; gap: 12px; }
-  .card { padding: 10px; gap: 8px; }
-  .card h3 { font-size: 24px; }
-  .author { font-size: 14px; }
-  .soon .card-cover { font-size: 36px; }
+  .card { padding: 22px 10px 10px; }
+  .ticket .meta::before { left: -19px; }  /* lề thẻ trên điện thoại = 10 */
+  .ticket .meta::after { right: -19px; }
+  .card h3 { font-size: 20px; }
+  .drop-label { top: 30px; left: 16px; }
 }

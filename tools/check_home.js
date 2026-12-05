@@ -5,7 +5,7 @@
 // Trả về danh sách lỗi (rỗng = ổn). Được gọi từ check.js (sau khi đã tạo lại trang).
 import path from "node:path";
 import { ROOT_DIR, readText } from "./utils.js";
-import { readBooks } from "./books.js";
+import { readTruyen } from "./books.js";
 import { quoteChoices, pickIndex } from "./build_home.js";
 
 // Lấy danh sách câu nằm trong trang chủ ("var list = [...];")
@@ -30,7 +30,7 @@ function runPageScript(html, now) {
 export function checkHome() {
   const errors = [];
   const html = readText(path.join(ROOT_DIR, "index.html"));
-  const expected = quoteChoices(readBooks()).map((c) => [c.text, c.note]);
+  const expected = quoteChoices(readTruyen()).map((c) => [c.text, c.note]);
 
   // 1. Danh sách câu trong trang = câu của các sách hiện có
   const list = listInPage(html);

@@ -1,52 +1,71 @@
 // Tạo trang thư viện: templates/library.html -> books/index.html
-// Mỗi cuốn sách một thẻ giấy (bìa, điểm, tên, tác giả, số liệu), xếp sẵn theo "Mới thêm".
-// Mỗi thẻ ghi số thứ tự của nó ở cả 2 kiểu xếp (data-new, data-az); nút "Mới thêm" / "A → Z"
-// trên trang (js/library-sort.js) chỉ việc xếp lại theo số đó.
-// Sau đó là kệ "sắp có" Phim, chưa bấm được (dự án chỉ làm truyện và phim).
+// Truyện và phim chung một trang (DECISIONS 22, 24):
+// - truyện = thẻ mượn sách (giấy kem, dòng kẻ nhạt, lỗ tròn nhỏ),
+// - phim = vé xem phim (vàng, khuyết tròn hai bên, đường xé nét đứt).
+// Mỗi thẻ ghi loại (data-type) để nút lọc "Tất cả / Truyện / Phim" ẩn/hiện,
+// và số thứ tự ở cả 2 kiểu xếp (data-new, data-az) để nút "Mới thêm" / "A → Z" xếp lại.
+// Cả hai việc đó làm trên trình duyệt (js/library-sort.js).
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT_DIR, readText, writeText, fillTemplate, escape } from "./utils.js";
-import { readBooks, sortNewest, sortByTitle } from "./books.js";
+import { readBooks, sortNewest, sortByTitle, statusLabel, dateLine } from "./books.js";
 import { renderNav, renderFooter, renderRating } from "./layout.js";
 
 const BOOKS_DIR = path.join(ROOT_DIR, "books");
-const SOON_SHELVES = ["Phim"];
 
-function renderBookCard(book, order) {
-  return `<a class="card" data-new="${order.new}" data-az="${order.az}" href="../novels/${book.slug}/index.html">
-  <div class="card-cover"><img src="../novels/${book.slug}/cover.jpg" alt="Bìa ${escape(book.title)}" loading="lazy"></div>
-  ${renderRating(book.rating)}
-  <h3>${escape(book.title)}</h3>
-  <p class="author">${escape(book.author)}</p>
-  <p class="card-stats"><span><b>${book.highlights}</b> highlight</span><span><b>${book.notes}</b> ghi chú</span><span><b>${book.chapters}</b> chương</span></p>
-  <span class="tag">Sách</span>
+// Dòng số liệu ở đáy thẻ. Drop: "dừng ở …". Truyện: highlight · ghi chú. Phim: năm · tập/phút.
+function renderStats(item) {
+  if (item.status === "drop") {
+    return item.stoppedAt ? `<span class="nw">dừng ở <b>${escape(item.stoppedAt)}</b></span>` : "";
+  }
+  if (item.type === "truyen") {
+    return `<span class="nw"><b>${item.highlights}</b> highlight</span> · <span class="nw"><b>${item.notes}</b> ghi chú</span>`;
+  }
+  const parts = [];
+  if (item.year) parts.push(`<span class="nw">năm <b>${escape(item.year)}</b></span>`);
+  if (item.episodes) parts.push(`<span class="nw"><b>${escape(item.episodes)}</b> tập</span>`);
+  else if (item.minutes) parts.push(`<span class="nw"><b>${escape(item.minutes)}</b> phút</span>`);
+  return parts.join(" · ");
+}
+
+// Một thẻ (truyện hoặc phim). Drop: nhãn "DROP" trên bìa (bìa đen trắng do CSS),
+// không có nhãn trạng thái ở đáy; còn lại: nhãn "Đang đọc/Đang xem" hoặc "Đã xong".
+export function renderCard(item, order) {
+  const kind = item.type === "phim" ? "ticket" : "loan";
+  const drop = item.status === "drop";
+  const lines = [renderStats(item), escape(dateLine(item))].filter(Boolean);
+  if (!drop) lines.push(`<span class="status s-${item.status}">${statusLabel(item)}</span>`);
+  const coverAlt = `${item.type === "phim" ? "Poster" : "Bìa"} ${escape(item.title)}`;
+  return `<a class="card ${kind}${drop ? " drop" : ""}" data-type="${item.type}" data-new="${order.new}" data-az="${order.az}" href="../novels/${item.slug}/index.html">
+  ${drop ? '<span class="drop-label">DROP</span>\n  ' : ""}<img class="card-cover" src="../novels/${item.slug}/cover.jpg" alt="${coverAlt}" loading="lazy">
+  ${renderRating(item.rating)}
+  <h3>${escape(item.title)}</h3>
+  <p class="author">${escape(item.author)}</p>
+  ${lines.length ? `<p class="meta">${lines.join("<br>")}</p>` : ""}
 </a>`;
 }
 
-function renderSoonCard(name) {
-  return `<div class="card soon">
-  <div class="card-cover"><span>${name}</span></div>
-  <h3>${name}</h3>
-  <p class="author">Kệ này sắp có</p>
-  <span class="tag">Sắp có</span>
-</div>`;
+// Cả trang thư viện từ danh sách truyện + phim (bài kiểm tra cũng gọi hàm này với dữ liệu mẫu).
+export function renderLibrary(items) {
+  const list = sortNewest(items);
+  const azIndex = new Map(sortByTitle(list).map((b, i) => [b.slug, i]));
+  const cards = list.map((b, i) => renderCard(b, { new: i, az: azIndex.get(b.slug) })).join("\n");
+  const count = (type) => list.filter((b) => b.type === type).length;
+
+  const template = readText(path.join(ROOT_DIR, "templates", "library.html"));
+  return fillTemplate(template, {
+    nav: renderNav("library", "../"),
+    footer: renderFooter("../"),
+    all_count: list.length,
+    truyen_count: count("truyen"),
+    phim_count: count("phim"),
+    cards,
+  });
 }
 
 export function buildLibrary() {
-  const books = sortNewest(readBooks());
-  const azIndex = new Map(sortByTitle(books).map((b, i) => [b.slug, i]));
-  const bookCards = books.map((b, i) => renderBookCard(b, { new: i, az: azIndex.get(b.slug) }));
-  const cards = [...bookCards, ...SOON_SHELVES.map(renderSoonCard)].join("\n");
-
-  const template = readText(path.join(ROOT_DIR, "templates", "library.html"));
-  const html = fillTemplate(template, {
-    nav: renderNav("library", "../"),
-    footer: renderFooter("../"),
-    book_count: books.length,
-    cards,
-  });
-
+  const items = readBooks();
   fs.mkdirSync(BOOKS_DIR, { recursive: true });
-  writeText(path.join(BOOKS_DIR, "index.html"), html);
-  console.log(`Đã tạo books/index.html (${books.length} cuốn)`);
+  writeText(path.join(BOOKS_DIR, "index.html"), renderLibrary(items));
+  console.log(`Đã tạo books/index.html (${items.length} truyện + phim)`);
 }

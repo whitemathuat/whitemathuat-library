@@ -52,14 +52,72 @@ const byTitle = (a, b) => viCollator.compare(a.title, b.title) || a.slug.localeC
 export const sortNewest = (books) => [...books].sort((a, b) => dateValue(b.added) - dateValue(a.added) || byTitle(a, b));
 export const sortByTitle = (books) => [...books].sort(byTitle);
 
-// Tất cả sách có notes.json, mới cập nhật nhất đứng đầu.
-// Mỗi cuốn: slug (tên thư mục), title, author, highlights, notes, chapters, date, added, rating, data (cả notes.json).
-export function readBooks() {
+// Trạng thái đọc/xem (dòng "status:" trong review.md). Thiếu hoặc viết sai = "xong".
+export const STATUSES = ["dang-doc", "xong", "drop"];
+
+// Thư mục phim: có review.md ghi "type: phim" và KHÔNG có notes.json (phim không có file Kindle).
+export function isPhimFolder(dir) {
+  if (fs.existsSync(path.join(dir, "notes.json"))) return false;
+  const review = parseReview(dir);
+  return review?.meta.type === "phim";
+}
+
+// Các khóa mới trong review.md (dùng chung cho truyện và phim; khóa nào thiếu thì để trống).
+function itemMeta(meta, type, bookDir) {
+  const dropFile = path.join(bookDir, "drop.md");
+  return {
+    type,
+    status: STATUSES.includes(meta.status) ? meta.status : "xong",
+    from: meta.from ?? "",
+    to: meta.to ?? "",
+    stoppedAt: meta.stopped_at ?? "", // chỗ dừng khi drop: "chương 12", "tập 5", "phút 45"
+    dropDate: meta.drop_date ?? "",
+    dropReason: fs.existsSync(dropFile) ? readText(dropFile).trim() : "", // lý do drop (file drop.md)
+    director: meta.director ?? "",
+    year: meta.year ?? "",
+    episodes: meta.episodes ?? "",
+    minutes: meta.minutes ?? "",
+    genre: meta.genre ?? "",
+  };
+}
+
+// Mọi truyện (có notes.json) và phim (review.md "type: phim"), mới cập nhật nhất đứng đầu.
+// Mỗi mục: slug (tên thư mục), type ("truyen"/"phim"), title, author (phim: đạo diễn),
+// highlights, notes, chapters, date, added, rating, status, from, to, stoppedAt, dropDate,
+// dropReason, director, year, episodes, minutes, genre, data (cả notes.json; phim thì null).
+// dir: thư mục chứa các cuốn (mặc định novels/; bài kiểm tra dùng thư mục tạm).
+export function readBooks(dir = NOVELS_DIR) {
   const books = [];
-  for (const slug of listDirs(NOVELS_DIR)) {
-    const bookDir = path.join(NOVELS_DIR, slug);
+  for (const slug of listDirs(dir)) {
+    const bookDir = path.join(dir, slug);
     const notesFile = path.join(bookDir, "notes.json");
-    if (!fs.existsSync(notesFile)) continue;
+    const review = parseReview(bookDir);
+    const meta = review?.meta ?? {};
+    const common = {
+      slug,
+      date: meta.date ?? "",
+      // Ngày thêm sách ("added: dd/mm/yyyy", không đổi khi sửa). Thiếu thì lấy ngày cập nhật.
+      added: meta.added || meta.date || "",
+      rating: meta.rating ?? "",
+    };
+
+    // Phim: chỉ có review.md + cover.jpg
+    if (!fs.existsSync(notesFile)) {
+      if (meta.type !== "phim") continue;
+      books.push({
+        ...common,
+        title: meta.title || slug,
+        author: meta.director ?? "",
+        highlights: 0,
+        notes: 0,
+        chapters: 0,
+        ...itemMeta(meta, "phim", bookDir),
+        data: null,
+      });
+      continue;
+    }
+
+    // Truyện: tên và tác giả lấy từ notes.json như cũ
     let data;
     try {
       data = JSON.parse(readText(notesFile));
@@ -67,20 +125,38 @@ export function readBooks() {
       console.log(`Lỗi đọc ${notesFile}: ${e.message}`);
       continue;
     }
-    const review = parseReview(bookDir);
     books.push({
-      slug,
+      ...common,
       title: data.title ?? "Unknown Title",
       author: data.author ?? "Unknown Author",
       ...countStats(data),
       chapters: countChapters(data),
-      date: review?.meta.date ?? "",
-      // Ngày thêm sách ("added: dd/mm/yyyy", không đổi khi sửa). Thiếu thì lấy ngày cập nhật.
-      added: review?.meta.added || review?.meta.date || "",
-      rating: review?.meta.rating ?? "",
+      ...itemMeta(meta, "truyen", bookDir),
       data,
     });
   }
   // Mới nhất trước; cùng ngày thì giữ thứ tự tên thư mục
   return books.sort((a, b) => dateValue(b.date) - dateValue(a.date));
+}
+
+// Chỉ truyện (có notes.json): cho trang chủ, trang từng cuốn, trang Thêm sách.
+export const readTruyen = (dir) => readBooks(dir).filter((b) => b.type === "truyen");
+
+// Chữ trạng thái: "Đang đọc" (phim: "Đang xem") / "Đã xong" / "Drop".
+export function statusLabel(item) {
+  if (item.status === "dang-doc") return item.type === "phim" ? "Đang xem" : "Đang đọc";
+  return item.status === "drop" ? "Drop" : "Đã xong";
+}
+
+// Dòng ngày: "đọc 12/10 – 30/10/2026" (phim: "xem …"). Cùng năm thì ngày đầu bỏ năm.
+// Chỉ có "from" thì hiện một ngày; không có ngày nào thì trả về "".
+export function dateLine(item) {
+  const verb = item.type === "phim" ? "xem" : "đọc";
+  const from = item.from.trim();
+  const to = item.to.trim();
+  if (!from && !to) return "";
+  if (!from || !to) return `${verb} ${from || to}`;
+  const year = /\/(\d{4})$/;
+  const sameYear = year.test(from) && from.match(year)[1] === to.match(year)?.[1];
+  return `${verb} ${sameYear ? from.replace(year, "") : from} – ${to}`;
 }

@@ -15,8 +15,12 @@
   <h1>thư viện.</h1>
   <p class="script">mỗi cuốn là một xấp ghi chú nhỏ.</p>
   <div class="head-row">
-    <p class="count">Tất cả · {book_count} cuốn</p>
-    <div class="sort" role="group" aria-label="Sắp xếp sách">
+    <div class="filter" role="group" aria-label="Lọc truyện / phim">
+      <button type="button" data-filter="all" aria-pressed="true">Tất cả · {all_count}</button>
+      <button type="button" data-filter="truyen" aria-pressed="false">Truyện · {truyen_count}</button>
+      <button type="button" data-filter="phim" aria-pressed="false">Phim · {phim_count}</button>
+    </div>
+    <div class="sort" role="group" aria-label="Sắp xếp">
       <button type="button" data-sort="new" aria-pressed="true">Mới thêm</button>
       <button type="button" data-sort="az" aria-pressed="false">A → Z</button>
     </div>
@@ -26,6 +30,7 @@
 <div class="grid" id="book-grid">
 {cards}
 </div>
+<p class="empty" id="grid-empty" hidden>Chưa có gì ở mục này.</p>
 </main>
 {footer}
 <script src="../js/library-sort.js"></script>
