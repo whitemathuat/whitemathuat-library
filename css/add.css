@@ -92,6 +92,8 @@ em[data-for] { font-style: inherit; }
 /* Thông tin phim: tên, đạo diễn, thể loại một dòng riêng; năm · số tập · số phút chung một hàng */
 .fields.film-fields { grid-template-columns: repeat(3, 1fr); }
 .film-fields .wide { grid-column: 1 / -1; }
+/* Truyện không có file Kindle: chữ nhỏ "hoặc gõ tay" giữa nút chọn file và 2 ô tên + tác giả */
+.or { margin: 12px 0 6px; font: 500 11px var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
 .field > span { display: block; margin-bottom: 4px; font: 500 11px var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
 
 /* Lời báo dưới các bước */
@@ -137,6 +139,8 @@ em[data-for] { font-style: inherit; }
 .author { font: italic 500 16px var(--hand); color: var(--muted); }
 .card-stats { display: flex; flex-wrap: wrap; gap: 2px 12px; padding-top: 8px; border-top: 1px dashed var(--line); font: 400 11px var(--mono); color: var(--muted); }
 .card-stats b { color: var(--ink); }
+/* Truyện chưa có file Kindle: "chưa có highlight" thay cho 3 số */
+.card-stats .none-hl { font: italic 500 13px var(--hand); }
 
 /* Danh sách chương đọc được từ file */
 .chapters { padding: 14px 16px; }

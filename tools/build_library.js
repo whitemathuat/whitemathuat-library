@@ -8,17 +8,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT_DIR, readText, writeText, fillTemplate, escape } from "./utils.js";
-import { readBooks, sortNewest, sortByTitle, statusLabel, dateLine } from "./books.js";
+import { readBooks, sortNewest, sortByTitle, statusLabel, dateLine, hasNotes } from "./books.js";
 import { renderNav, renderFooter, renderRating } from "./layout.js";
 
 const BOOKS_DIR = path.join(ROOT_DIR, "books");
 
-// Dòng số liệu ở đáy thẻ. Drop: "dừng ở …". Truyện: highlight · ghi chú. Phim: năm · tập/phút.
+// Dòng số liệu ở đáy thẻ. Drop: "dừng ở …". Truyện: highlight · ghi chú (không Kindle: "chưa có highlight").
+// Phim: năm · tập/phút.
 function renderStats(item) {
   if (item.status === "drop") {
     return item.stoppedAt ? `<span class="nw">dừng ở <b>${escape(item.stoppedAt)}</b></span>` : "";
   }
   if (item.type === "truyen") {
+    // Truyện không có file Kindle: chưa có ghi chú nào
+    if (!hasNotes(item)) return '<span class="none-hl">chưa có highlight</span>';
     return `<span class="nw"><b>${item.highlights}</b> highlight</span> · <span class="nw"><b>${item.notes}</b> ghi chú</span>`;
   }
   const parts = [];

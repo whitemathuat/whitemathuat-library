@@ -19,13 +19,15 @@
 // 15. Trang từng truyện: đầu trang chung, ngày đọc, drop ("Vì sao drop"), thoát ký tự (tools/check_detail.js).
 // 16. Trang từng phim + đường đi của một phim từ thư viện tới trang phim, đọc notebook bỏ qua phim (tools/check_phim.js).
 // 17. Dung lượng: cách viết MB/GB, máy chủ /api/storage với GitHub/R2/KV giả, mục Dung lượng ở Cài đặt (tools/check_storage.js).
+// 18. Truyện không có file Kindle: đọc review.md, thẻ "chưa có highlight", trang không tab Annotation, nút "Nghe lại" (tools/check_plain_truyen.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT_DIR, NOVELS_DIR, listDirs, readText } from "./utils.js";
 import { buildAll } from "./build_all.js";
 import { parseNotebook } from "./parse_notebook.js";
-import { isPhimFolder } from "./books.js";
+import { isPhimFolder, isPlainTruyenFolder } from "./books.js";
+import { checkPlainTruyen } from "./check_plain_truyen.js";
 import { checkLogin } from "./check_login.js";
 import { checkSave } from "./check_save.js";
 import { checkAdd } from "./check_add.js";
@@ -67,8 +69,10 @@ function checkBuild() {
 function checkBooks() {
   for (const book of listDirs(NOVELS_DIR)) {
     const dir = path.join(NOVELS_DIR, book);
-    // Phim (review.md "type: phim", DECISIONS 24, 26): review.md + cover.jpg (poster) + trang index.html
-    const needed = isPhimFolder(dir) ? ["review.md", "cover.jpg", "index.html"] : ["notes.json", "cover.jpg", "index.html"];
+    // Phim (review.md "type: phim", DECISIONS 24, 26) và truyện không có file Kindle (DECISIONS 30):
+    // review.md + cover.jpg + trang index.html. Truyện Kindle: notes.json + cover.jpg + index.html.
+    // (Thư mục không có file Kindle mà review.md thiếu "title:" thì bị báo thiếu notes.json.)
+    const needed = isPhimFolder(dir) || isPlainTruyenFolder(dir) ? ["review.md", "cover.jpg", "index.html"] : ["notes.json", "cover.jpg", "index.html"];
     for (const name of needed) {
       if (!fs.existsSync(path.join(dir, name))) errors.push(`Sách '${book}' thiếu file ${name}`);
     }
@@ -165,6 +169,7 @@ errors.push(...checkLibrary());
 errors.push(...checkLocation());
 errors.push(...checkDetail());
 errors.push(...checkPhim());
+errors.push(...(await checkPlainTruyen()));
 errors.push(...(await checkSettings()));
 errors.push(...(await checkDangDoc()));
 errors.push(...(await checkVoice()));

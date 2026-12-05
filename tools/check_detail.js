@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ROOT_DIR, NOVELS_DIR, readText } from "./utils.js";
-import { readTruyen, parseReview } from "./books.js";
+import { readTruyen, parseReview, hasNotes } from "./books.js";
 import { renderDetailPage } from "./build_detail.js";
 
 // Thư mục mẫu tạm: 1 truyện drop, 1 truyện drop không ghi gì thêm, 1 truyện đang đọc.
@@ -48,7 +48,8 @@ export function checkDetail() {
   const hasAll = (text, parts) => parts.filter((p) => !text.includes(p));
 
   // 1. Trang thật: đầu trang đủ phần, theo đúng thứ tự; không drop thì không có thẻ "Vì sao drop"
-  for (const b of readTruyen()) {
+  // (truyện không có file Kindle: xem tools/check_plain_truyen.js)
+  for (const b of readTruyen().filter(hasNotes)) {
     const name = `novels/${b.slug}`;
     const html = readText(path.join(NOVELS_DIR, b.slug, "index.html"));
     const head = headOf(html);

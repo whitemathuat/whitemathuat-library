@@ -1,9 +1,11 @@
 // Tạo trang từng cuốn sách: templates/detail.html -> novels/<sách>/index.html
 // Trang có 2 tab: "Annotation" (ghi chú theo chương, từ notes.json) và "Thông tin" (từ review.md).
+// Truyện không có file Kindle (DECISIONS 30): chỉ có phần "Thông tin", dòng "chưa có highlight.".
 // Đầu trang (tên, ngày đọc, điểm, nhãn DROP, 3 ô số) dựng bởi tools/detail_head.js, dùng chung với trang phim.
+import fs from "node:fs";
 import path from "node:path";
 import { ROOT_DIR, NOVELS_DIR, readText, writeText, fillTemplate, escape } from "./utils.js";
-import { readTruyen, parseReview } from "./books.js";
+import { readTruyen, parseReview, hasNotes } from "./books.js";
 import { renderNav, renderFooter, renderRating } from "./layout.js";
 import { renderDetailHead, paragraphs, dropWhen } from "./detail_head.js";
 
@@ -93,8 +95,16 @@ function renderDropCard(book) {
   return lines.join("\n");
 }
 
+// Nút vàng "Nghe lại trên kệ Đang đọc": chỉ khi kệ Đang đọc có sách cùng tên thư mục
+// (dang-doc/<slug>/info.json). Mở trang nghe của cuốn đó. Không có thì "".
+function renderListenAgain(book, onShelf) {
+  if (!onShelf) return "";
+  const slug = escape(encodeURIComponent(book.slug));
+  return `\n  <a class="listen-again" href="../../dang-doc/doc.html?sach=${slug}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>Nghe lại trên kệ Đang đọc</a>`;
+}
+
 // Tab "Thông tin": thẻ link đọc truyện (+ thẻ "Vì sao drop" nếu drop) + thẻ review
-function renderInfo(review, book) {
+function renderInfo(review, book, onShelf) {
   const meta = review?.meta ?? { links: [] };
   const links = meta.links.length
     ? `<p class="links">${meta.links
@@ -106,7 +116,7 @@ function renderInfo(review, book) {
   return `<div class="info-card read">
   <h3>Đọc truyện</h3>
   ${links}
-  ${noteText}
+  ${noteText}${renderListenAgain(book, onShelf)}
 </div>
 ${drop}<div class="info-card review">
   <h3>Đôi lời muốn lói</h3>
@@ -116,40 +126,63 @@ ${drop}<div class="info-card review">
 </div>`;
 }
 
-// Đầu trang truyện: bìa, 3 ô số (highlight · ghi chú · chương), 2 nút tab + nút "Sửa"
+// Đầu trang truyện: bìa, 3 ô số (highlight · ghi chú · chương), 2 nút tab + nút "Sửa".
+// Truyện chưa có highlight (không có file Kindle): dòng "chưa có highlight." thay cho 3 ô số, chỉ có nút "Sửa".
 function renderTruyenHead(book) {
   const slug = escape(encodeURIComponent(book.slug)); // tên thư mục, cho link nút "Sửa"
+  const edit = `<a class="edit-book" href="../../books/add.html?sua=${slug}">Sửa</a>`;
+  const common = { kicker: "sổ tay đọc", cover: `<img src="cover.jpg" alt="Bìa ${escape(book.title)}">` };
+  if (!hasNotes(book)) {
+    return renderDetailHead(book, { ...common, stats: null, emptyLine: "chưa có highlight.", actions: `<div class="head-actions">${edit}</div>` });
+  }
   return renderDetailHead(book, {
-    kicker: "sổ tay đọc",
-    cover: `<img src="cover.jpg" alt="Bìa ${escape(book.title)}">`,
+    ...common,
     stats: [[book.highlights, "highlight"], [book.notes, "ghi chú"], [book.chapters, "chương"]],
     actions: `<div class="head-actions">
       <div class="tabs"><button data-tab="tab-notes" class="active">Annotation</button><button data-tab="tab-info">Thông tin</button></div>
-      <a class="edit-book" href="../../books/add.html?sua=${slug}">Sửa</a>
+      ${edit}
     </div>`,
   });
 }
 
+// Tab "Annotation": cột "Theo chương" + ghi chú từng chương
+function renderNotesPanel(sections) {
+  return `<section class="tab-panel reading" id="tab-notes">
+  <aside class="chapters"><p class="label">Theo chương</p><nav>
+${renderChapterLinks(sections)}
+  </nav></aside>
+  <div class="notes">
+${renderChapters(sections)}
+  </div>
+</section>
+`;
+}
+
+// Kệ Đang đọc có sách cùng tên thư mục không (dang-doc/<slug>/info.json)
+export const isOnShelf = (slug) => fs.existsSync(path.join(ROOT_DIR, "dang-doc", slug, "info.json"));
+
 // Cả trang của một truyện (bài kiểm tra cũng gọi hàm này với thư mục mẫu).
-// book: một mục của readTruyen(); review: parseReview() của thư mục sách.
-export function renderDetailPage(book, review) {
+// book: một mục của readTruyen(); review: parseReview() của thư mục sách;
+// onShelf: kệ Đang đọc có cuốn cùng tên thư mục (hiện nút "Nghe lại").
+// Truyện chưa có highlight: không có tab Annotation, tab "Thông tin" mở sẵn.
+export function renderDetailPage(book, review, onShelf = false) {
   const template = readText(path.join(ROOT_DIR, "templates", "detail.html"));
-  const sections = book.data.sections ?? [];
+  const withNotes = hasNotes(book);
   return fillTemplate(template, {
     nav: renderNav("library", "../../"),
     footer: renderFooter("../../"),
     title: escape(book.title),
     head: renderTruyenHead(book),
-    chapter_links: renderChapterLinks(sections),
-    chapters: renderChapters(sections),
-    info: renderInfo(review, book),
+    notes_panel: withNotes ? renderNotesPanel(book.data.sections ?? []) : "",
+    info_hidden: withNotes ? " hidden" : "",
+    info: renderInfo(review, book, onShelf),
   });
 }
 
 export function buildDetail() {
   for (const book of readTruyen()) {
     const bookDir = path.join(NOVELS_DIR, book.slug);
-    writeText(path.join(bookDir, "index.html"), renderDetailPage(book, parseReview(bookDir)));
+    writeText(path.join(bookDir, "index.html"), renderDetailPage(book, parseReview(bookDir), isOnShelf(book.slug)));
     console.log(`Đã tạo novels/${book.slug}/index.html`);
   }
 }

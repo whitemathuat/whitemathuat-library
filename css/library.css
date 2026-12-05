@@ -42,6 +42,8 @@ a.card:hover { transform: translateY(-4px) rotate(-.5deg); }
 .meta { margin-top: auto; padding-top: 8px; font: 400 11px/1.7 var(--mono); color: var(--muted); }
 .meta b { color: var(--ink); }
 .nw { white-space: nowrap; }
+/* Truyện không có highlight (không có file Kindle): dòng "chưa có highlight" chữ nghiêng nhạt */
+.meta .none-hl { font: italic 500 13px var(--hand); }
 /* Nhãn trạng thái nhỏ ở đáy thẻ: "Đã xong" viền mảnh, "Đang đọc/Đang xem" nền navy */
 .status { display: inline-block; margin-top: 4px; padding: 0 8px; border: 1px solid var(--muted); border-radius: 99px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
 .status.s-dang-doc { border-color: var(--navy); background: var(--navy); color: var(--paper); }

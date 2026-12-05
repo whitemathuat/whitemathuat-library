@@ -91,10 +91,12 @@ export const STATUSES = ["dang-doc", "xong", "drop"];
 // Dọn những gì người dùng gõ: bỏ dòng link trống, bỏ khoảng trắng thừa,
 // điểm "8,5" (dấu phẩy kiểu Việt) -> "8.5", ngày "1/2/2026" -> "01/02/2026".
 // Không drop thì bỏ chỗ dừng + ngày drop; truyện thì bỏ thông tin phim; phim thì bỏ link + ghi chú ngắn.
+// title: tên phim, hoặc tên truyện gõ tay (truyện không có file Kindle); author: tác giả gõ tay (chỉ truyện).
+// Truyện có file Kindle thì trang gửi title + author rỗng (tên lấy từ file Kindle).
 export function cleanReview({
   links = [], rating = "", note_text = "", text = "",
   type = "truyen", status = "xong", from = "", to = "", stopped_at = "", drop_date = "",
-  title = "", director = "", year = "", episodes = "", minutes = "", genre = "",
+  title = "", author = "", director = "", year = "", episodes = "", minutes = "", genre = "",
 }) {
   const phim = type === "phim";
   const drop = status === "drop";
@@ -112,7 +114,8 @@ export function cleanReview({
     to: cleanDate(to),
     stopped_at: drop ? t(stopped_at) : "",
     drop_date: drop ? cleanDate(drop_date) : "",
-    title: phim ? t(title) : "",
+    title: t(title),
+    author: phim ? "" : t(author),
     director: phim ? t(director) : "",
     year: phim ? t(year) : "",
     episodes: phim ? t(episodes) : "",
@@ -137,7 +140,7 @@ export function reviewProblem(review) {
     if (!isValidDate(review[key])) return `${label} phải là ngày có thật, dạng dd/mm/yyyy (ví dụ 05/12/2026).`;
   }
   if (review.from && review.to && dateNumber(review.from) > dateNumber(review.to)) return "Ngày bắt đầu đang ở sau ngày kết thúc.";
-  const oneLine = ["title", "director", "genre", "stopped_at"].find((k) => review[k].includes("---") || review[k].length > 200);
+  const oneLine = ["title", "author", "director", "genre", "stopped_at"].find((k) => review[k].includes("---") || review[k].length > 200);
   if (oneLine) return "Một ô chữ quá dài hoặc có “---”.";
   if (!isValidRating(review.rating)) return "Điểm phải là số từ 0 đến 10 (ví dụ 8 hoặc 8.5).";
   if (review.text.length > MAX_REVIEW_CHARS) return "Bài review quá dài.";
@@ -191,7 +194,7 @@ export function editSlugFromSearch(search) {
 // Gồm cả loại, trạng thái, ngày, chỗ dừng, thông tin phim (khóa nào thiếu thì để trống / mặc định).
 export function reviewToForm(review) {
   const meta = review?.meta ?? {};
-  const keys = ["type", "status", "from", "to", "stopped_at", "drop_date", "title", "director", "year", "episodes", "minutes", "genre"];
+  const keys = ["type", "status", "from", "to", "stopped_at", "drop_date", "title", "author", "director", "year", "episodes", "minutes", "genre"];
   const extra = Object.fromEntries(keys.filter((k) => meta[k] != null).map((k) => [k, meta[k]]));
   return cleanReview({
     links: meta.links ?? [],

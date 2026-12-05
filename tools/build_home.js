@@ -13,7 +13,7 @@ const bookPage = (book) => `novels/${book.slug}/index.html`;
 export function quoteChoices(books) {
   const choices = [];
   for (const book of books) {
-    for (const section of book.data.sections ?? []) {
+    for (const section of book.data?.sections ?? []) { // truyện không Kindle: data = null
       for (const entry of section.entries ?? []) {
         if (entry.type !== "pair") continue;
         if (entry.highlight.length < 25 || entry.highlight.length > 120) continue;

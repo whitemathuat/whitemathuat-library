@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT_DIR, NOVELS_DIR, listDirs, readText } from "./utils.js";
-import { readTruyen, readBooks } from "./books.js";
+import { readTruyen, readBooks, hasNotes } from "./books.js";
 import {
   slugify, isValidSlug, findExisting, bookStats, buildPayload, base64Bytes, cleanReview, reviewProblem,
   CROP_W, CROP_H, startView, zoomView, moveView, cropRect,
@@ -30,7 +30,7 @@ export async function checkAdd() {
   };
 
   // Ô xem trước đếm chương, highlight, ghi chú giống hệt trang Thư viện (tính cả chương con)
-  for (const book of readTruyen()) {
+  for (const book of readTruyen().filter(hasNotes)) {
     const stats = bookStats(book.data);
     expect(`số chương xem trước của ${book.slug}`, stats.chapters.length, book.chapters);
     expect(`số highlight xem trước của ${book.slug}`, stats.highlights, book.highlights);
@@ -199,9 +199,9 @@ export async function checkAdd() {
   for (const [d, ok] of [["", true], ["05/12/2026", true], ["29/02/2024", true], ["29/02/2026", false], ["31/04/2026", false], ["5/12/2026", false], ["05/13/2026", false], ["2026-12-05", false]]) {
     expect(`ngày: "${d}" hợp lệ`, isValidDate(d), ok);
   }
-  const t = cleanReview({ links: [{ url: "https://a.com", text: "" }], note_text: "x", status: "xong", stopped_at: "chương 3", drop_date: "1/1/2026", title: "Phim?", from: "1/12/2026" });
+  const t = cleanReview({ links: [{ url: "https://a.com", text: "" }], note_text: "x", status: "xong", stopped_at: "chương 3", drop_date: "1/1/2026", title: "Phim?", director: "X", year: "2020", from: "1/12/2026" });
   expect("truyện: không drop thì bỏ chỗ dừng + ngày drop", [t.stopped_at, t.drop_date].join("|"), "|");
-  expect("truyện: bỏ thông tin phim", t.title, "");
+  expect("truyện: bỏ thông tin phim (tên gõ tay vẫn giữ)", [t.title, t.director, t.year].join("|"), "Phim?||");
   expect("truyện: ngày được dọn", t.from, "01/12/2026");
   const p = cleanReview({ type: "phim", links: [{ url: "https://a.com", text: "" }], note_text: "x", status: "drop", stopped_at: " tập 5 ", drop_date: "20/11/2026", title: " Rừng Xanh ", year: "2023", episodes: "12" });
   expect("phim: bỏ link + ghi chú ngắn", [p.links.length, p.note_text].join("|"), "0|");

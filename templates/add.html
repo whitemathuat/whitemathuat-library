@@ -29,12 +29,22 @@
     </div>
 
     <section class="paper step" data-for="truyen">
-      <h2><span></span> File ghi chú Kindle</h2>
-      <p class="hint" id="notebook-hint">Trên Kindle: mở sách → Notebook → Export → chọn kiểu HTML, rồi chọn file đó ở đây.</p>
+      <h2><span></span> Truyện</h2>
+      <p class="hint" id="notebook-hint">Có file Kindle thì chọn, tên và tác giả tự điền (Kindle: mở sách → Notebook → Export → kiểu HTML). Không có (ví dụ truyện drop, đọc ở chỗ khác) thì gõ tay.</p>
       <label class="pick">
         <input type="file" id="notebook-file" accept=".html,.htm,text/html">
-        <span id="notebook-name">Chọn file .html</span>
+        <span id="notebook-name">Chọn file Kindle .html (không bắt buộc)</span>
       </label>
+      <!-- Gõ tay tên + tác giả: chỉ hiện khi chưa có file Kindle (JS ẩn khi đã chọn file) -->
+      <div id="manual-fields">
+        <p class="or">hoặc gõ tay</p>
+        <div class="fields two">
+          <label class="field"><span>Tên truyện</span>
+            <input class="input" type="text" id="book-title" autocomplete="off" placeholder="vd: Gió Nam"></label>
+          <label class="field"><span>Tác giả</span>
+            <input class="input" type="text" id="book-author" autocomplete="off" placeholder="vd: Ai đó"></label>
+        </div>
+      </div>
     </section>
 
     <section class="paper step" data-for="phim">

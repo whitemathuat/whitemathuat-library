@@ -8,11 +8,12 @@
 //   GET  /api/save-book  -> kiểm tra chìa khóa có dùng được không (không ghi gì)
 //   POST /api/save-book  -> lưu sách. Gửi JSON:
 //     { slug: "ten-sach",
-//       notebook: "<html...>"            (file Kindle; bắt buộc với truyện mới; phim thì không có)
+//       notebook: "<html...>"            (file Kindle; không bắt buộc: truyện không Kindle thì gõ tên tay; phim thì không có)
 //       cover: "base64 của ảnh JPEG"      (không bắt buộc; phim mới thì bắt buộc = poster)
 //       review: { links: [{url, text}], rating: "10", note_text: "", text: "bài review",
 //                 type, status, from, to, stopped_at, drop_date,          (DECISIONS 24, đều không bắt buộc)
-//                 title, director, year, episodes, minutes, genre }       (chỉ phim; phim bắt buộc có title)
+//                 title, director, year, episodes, minutes, genre }       (phim; phim bắt buộc có title)
+//                 title, author                                            (truyện không có file Kindle, bắt buộc có title; DECISIONS 30)
 //       drop: "lý do drop" (ghi file drop.md; chữ rỗng "" = xóa drop.md) (không bắt buộc) }
 //     Khóa nào không gửi thì giữ giá trị cũ trong review.md (sửa sách không làm mất ngày, trạng thái...).
 //   POST /api/save-book  -> xóa hẳn một cuốn: { slug: "ten-sach", delete: true }
@@ -92,6 +93,8 @@ export function todayVN(now = new Date()) {
 // Các khóa mới của review.md (truyện + phim, DECISIONS 24), theo thứ tự ghi vào file.
 export const ITEM_KEYS = ["type", "status", "from", "to", "stopped_at", "drop_date"];
 export const PHIM_KEYS = ["title", "director", "year", "episodes", "minutes", "genre"];
+// Truyện không có file Kindle: tên + tác giả gõ tay (truyện có Kindle thì lấy tên trong file Kindle, không ghi 2 dòng này).
+export const TRUYEN_KEYS = ["title", "author"];
 const DATE_KEYS = ["from", "to", "drop_date"];
 const MAX_DROP_CHARS = 20000;
 
@@ -109,7 +112,8 @@ function itemValue(key, value) {
 }
 
 // Các dòng khóa mới. Mặc định (truyện, đã xong) thì không ghi, để file của sách cũ giữ y như trước.
-function itemLines(review) {
+// kindle = truyện có file Kindle (tên lấy từ file đó). false = truyện gõ tên tay: ghi title + author.
+function itemLines(review, kindle) {
   const type = itemValue("type", review.type) || "truyen";
   const lines = [];
   if (type === "phim") lines.push("type: phim");
@@ -126,12 +130,20 @@ function itemLines(review) {
       if (value) lines.push(`${key}: ${value}`);
     }
   }
+  if (type === "truyen" && !kindle) {
+    if (!itemValue("title", review.title)) throw new UserError("Truyện không có file Kindle cần có tên truyện");
+    for (const key of TRUYEN_KEYS) {
+      const value = itemValue(key, review[key]);
+      if (value) lines.push(`${key}: ${value}`);
+    }
+  }
   return lines;
 }
 
 // Tạo nội dung review.md đúng mẫu mà tools/books.js đọc.
 // date = ngày cập nhật (hôm nay); added = ngày thêm sách (sách mới: cũng là hôm nay).
-export function makeReviewMd(review, date, added = date) {
+// opts.kindle: truyện có file Kindle (mặc định có). Không có: phải có title, ghi thêm title + author.
+export function makeReviewMd(review, date, added = date, { kindle = true } = {}) {
   const lines = [];
   for (const link of review.links ?? []) {
     const url = oneLine(link.url, "Link");
@@ -146,7 +158,7 @@ export function makeReviewMd(review, date, added = date) {
     if (!/^(10|[0-9])(\.[0-9])?$/.test(rating) || Number(rating) > 10) throw new UserError("Điểm phải từ 0 đến 10");
     lines.push(`rating: ${rating}`);
   }
-  lines.push(...itemLines(review));
+  lines.push(...itemLines(review, kindle));
   lines.push(`added: ${added}`);
   lines.push(`date: ${date}`);
   const text = String(review.text ?? "").trim();
@@ -232,7 +244,7 @@ export async function readOldReview(fetchFn, token, branch, dir) {
 // Khóa mới của review: khóa nào trang gửi lên thì dùng giá trị mới, không gửi thì giữ giá trị cũ.
 function mergeReview(review, oldMeta) {
   const merged = { ...review };
-  for (const key of [...ITEM_KEYS, ...PHIM_KEYS]) {
+  for (const key of new Set([...ITEM_KEYS, ...PHIM_KEYS, ...TRUYEN_KEYS])) {
     if (!(key in review) && oldMeta?.[key] != null) merged[key] = oldMeta[key];
   }
   return merged;
@@ -359,16 +371,18 @@ export async function handleSave(request, env, fetchFn = fetch) {
       // Phim: không có file Kindle; phim mới cần review (tên phim) + poster.
       if (notebookOnGithub) throw new UserError("Phim không có file notebook Kindle (thư mục này là một cuốn truyện)");
       if (!old && (!body.review || !hasFile("cover.jpg"))) throw new UserError("Phim mới cần có tên phim và poster");
-    } else if (!notebookOnGithub) {
-      // Truyện mới (chưa có notebook trên GitHub) thì bắt buộc phải gửi kèm notebook.
-      throw new UserError("Sách mới cần có file notebook");
+    } else if (!notebookOnGithub && !old && (!body.review || !hasFile("cover.jpg"))) {
+      // Truyện mới không có file Kindle (DECISIONS 30): cần tên truyện (trong review) + ảnh bìa.
+      throw new UserError("Truyện mới cần file Kindle, hoặc tên truyện gõ tay + ảnh bìa");
     }
 
     // Sửa: giữ ngày thêm sách cũ (để nút "Mới thêm" không đẩy cuốn vừa sửa lên đầu)
     // và giữ các khóa mới (loại, trạng thái, ngày, thông tin phim) mà trang không gửi.
     const reviewFile = files.find((f) => f.path.endsWith("/review.md"));
     if (reviewFile) {
-      reviewFile.content = makeReviewMd(mergeReview(body.review, old?.meta), todayVN(), old?.added ?? undefined);
+      // Truyện không có notebook trên GitHub: tên + tác giả gõ tay nằm trong review.md
+      const kindle = type === "phim" || notebookOnGithub;
+      reviewFile.content = makeReviewMd(mergeReview(body.review, old?.meta), todayVN(), old?.added ?? undefined, { kindle });
     }
 
     // Lý do drop để trống: xóa drop.md cũ (nếu có)

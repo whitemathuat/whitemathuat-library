@@ -3,6 +3,7 @@
 // Lưu = gửi lên /api/save-book (functions/api/save-book.js) -> GitHub -> trang tự dựng lại.
 // Cả hai loại có: trạng thái (Đang đọc/xem, Đã xong, Drop), ngày bắt đầu – kết thúc,
 // khi drop thêm chỗ dừng, ngày drop, lý do (file drop.md) (DECISIONS 24, 26).
+// Truyện không có file Kindle (DECISIONS 30): gõ tay tên + tác giả (lưu trong review.md), "chưa có highlight".
 // Chế độ "Sửa" (books/add.html?sua=ten-thu-muc, mở từ nút "Sửa" ở trang truyện/phim):
 // điền sẵn mọi ô từ review.md + drop.md; loại bị khóa; file Kindle không bắt buộc; chỉ gửi những phần đã đổi.
 // Cũng ở chế độ sửa: nút "Xóa sách" (hỏi lại trước, rồi xóa hẳn cả thư mục).
@@ -64,10 +65,10 @@ for (const radio of document.querySelectorAll('input[name="type"]')) {
   });
 }
 
-// Thêm mới: tên thư mục tự đặt theo tên truyện (từ file Kindle) hoặc tên phim, nếu chưa tự sửa.
+// Thêm mới: tên thư mục tự đặt theo tên truyện (từ file Kindle hoặc gõ tay) hoặc tên phim, nếu chưa tự sửa.
 function autoSlug() {
   if (edit || state.slugEdited) return;
-  const title = state.type === "phim" ? $("film-title").value : state.data?.title;
+  const title = state.type === "phim" ? $("film-title").value : state.data?.title ?? $("book-title").value;
   $("slug").value = slugify(title ?? "");
 }
 
@@ -174,7 +175,9 @@ function readReview() {
     to: $("to").value,
     stopped_at: $("stopped-at").value,
     drop_date: $("drop-date").value,
-    title: $("film-title").value,
+    // Tên: phim = ô tên phim; truyện có file Kindle = "" (tên lấy từ file); truyện không Kindle = ô gõ tay
+    title: state.type === "phim" ? $("film-title").value : state.data ? "" : $("book-title").value,
+    author: state.data ? "" : $("book-author").value,
     director: $("film-director").value,
     year: $("film-year").value,
     episodes: $("film-episodes").value,
@@ -187,10 +190,10 @@ function readReview() {
 const readDrop = () => (statusNow() === "drop" ? $("drop-text").value.trim() : "");
 
 const typingIds = ["link-rows", "rating", "note-text", "review-text", "from", "to", "stopped-at", "drop-date", "drop-text",
-  "film-title", "film-director", "film-year", "film-episodes", "film-minutes", "film-genre"];
+  "film-title", "film-director", "film-year", "film-episodes", "film-minutes", "film-genre", "book-title", "book-author"];
 for (const id of typingIds) {
   $(id).addEventListener("input", () => {
-    if (id === "film-title") autoSlug();
+    if (id === "film-title" || id === "book-title") autoSlug();
     renderPreview();
     update(true);
   });
@@ -236,13 +239,16 @@ function renderPreview() {
   $("pv-rating").className = hasRating ? "rating" : "rating none";
 
   // Tên, tác giả/đạo diễn, 3 số (truyện: highlight · ghi chú · chương; phim: năm · tập/phút · thể loại)
+  // Truyện chưa có file Kindle: tên + tác giả gõ tay, dòng "chưa có highlight" thay cho 3 số.
   const data = phim ? null : state.data;
+  $("manual-fields").hidden = Boolean(state.data); // có file Kindle thì không cần gõ tay
   const stats = data ? bookStats(data) : { chapters: [], highlights: 0, notes: 0 };
-  $("pv-title").textContent = phim ? review.title || "Tên phim" : data?.title || "Tên sách";
-  $("pv-author").textContent = phim ? review.director || "Đạo diễn" : data?.author || "Tác giả";
-  const numbers = phim ? phimStats(review) : [[stats.highlights, "highlight"], [stats.notes, "ghi chú"], [stats.chapters.length, "chương"]];
+  $("pv-title").textContent = phim ? review.title || "Tên phim" : data?.title || review.title || "Tên sách";
+  $("pv-author").textContent = phim ? review.director || "Đạo diễn" : data?.author || review.author || "Tác giả";
+  const numbers = phim ? phimStats(review) : data ? [[stats.highlights, "highlight"], [stats.notes, "ghi chú"], [stats.chapters.length, "chương"]] : [];
   const statsBox = $("pv-stats");
   statsBox.replaceChildren();
+  if (!numbers.length) statsBox.append(Object.assign(document.createElement("span"), { className: "none-hl", textContent: "chưa có highlight" }));
   for (const [count, label] of numbers) {
     const span = document.createElement("span");
     span.append(Object.assign(document.createElement("b"), { textContent: count }), ` ${label}`);
@@ -268,11 +274,11 @@ function problem() {
   const phim = state.type === "phim";
   const review = readReview();
   if (phim && !review.title) return "Chưa nhập tên phim.";
-  if (!phim && !state.data) return "Chưa chọn file ghi chú Kindle.";
+  if (!phim && !state.data && !review.title) return "Chọn file Kindle, hoặc gõ tên truyện.";
   if (!state.cover) return phim ? "Chưa chọn poster." : "Chưa chọn ảnh bìa.";
   const slug = $("slug").value.trim();
   if (!isValidSlug(slug)) return "Tên thư mục chỉ gồm chữ thường không dấu, số và dấu gạch ngang (ví dụ: even-better).";
-  const same = findExisting(existing, slug, phim ? review.title : state.data.title, state.type);
+  const same = findExisting(existing, slug, phim ? review.title : state.data?.title ?? review.title, state.type);
   if (same) return `Thư viện đã có “${same.title}” (thư mục ${same.slug}). Muốn sửa thì mở trang đó rồi bấm “Sửa”; muốn thêm bản mới thì đổi tên thư mục.`;
   return reviewProblem(review);
 }
@@ -280,11 +286,13 @@ function problem() {
 // Như problem(), nhưng khi sửa cái đã có
 function editProblem() {
   if (!edit.ready) return "Đang mở…";
-  if (state.notebook && !sameTitle(state.data.title, edit.oldData.title)) {
+  // Truyện Kindle: file mới phải đúng cuốn này. (Truyện chưa có Kindle thì file nào cũng được: tên lấy theo file.)
+  if (state.notebook && edit.oldData && !sameTitle(state.data.title, edit.oldData.title)) {
     return `File Kindle này là của sách “${state.data.title}”, không phải “${edit.oldData.title}”.`;
   }
   if (!state.cover) return "Chưa chọn ảnh.";
   const r = readReview();
+  if (state.type === "truyen" && !state.data && !r.title) return "Chưa nhập tên truyện.";
   const p = reviewProblem(r);
   if (p) return p;
   const dropSame = dropToSend(r.status, readDrop(), edit.originalDrop) === undefined;
@@ -429,7 +437,9 @@ function fillForm(form) {
   $("to").value = form.to;
   $("stopped-at").value = form.stopped_at;
   $("drop-date").value = form.drop_date;
-  $("film-title").value = form.title;
+  $("film-title").value = form.type === "phim" ? form.title : "";
+  $("book-title").value = form.type === "phim" ? "" : form.title; // truyện không Kindle: tên gõ tay
+  $("book-author").value = form.author;
   $("film-director").value = form.director;
   $("film-year").value = form.year;
   $("film-episodes").value = form.episodes;
@@ -457,12 +467,15 @@ async function openForEdit() {
   try {
     if (!entry) throw new Error(`thư viện không có “${edit.slug}”`);
 
-    // Truyện: ghi chú cũ (cho phần xem trước)
+    // Truyện: ghi chú cũ (cho phần xem trước). Không có notes.json = truyện không có file Kindle (gõ tay tên).
     if (state.type === "truyen") {
       const notes = await fetchBookFile("notes.json");
-      if (!notes) throw new Error("không thấy notes.json của sách");
-      edit.oldData = await notes.json();
+      edit.oldData = notes ? await notes.json() : null;
       if (!state.notebook) state.data = edit.oldData;
+      if (!edit.oldData) {
+        $("notebook-hint").textContent = "Truyện này chưa có file Kindle. Có thì chọn ở đây: tên, tác giả và highlight lấy theo file. Không thì sửa tên, tác giả ở dưới.";
+        $("notebook-name").textContent = "Chọn file Kindle .html (không bắt buộc)";
+      }
     }
 
     // Review cũ + lý do drop cũ -> điền vào các ô
@@ -484,7 +497,7 @@ async function openForEdit() {
     }
 
     edit.ready = true;
-    const title = state.type === "phim" ? edit.original.title : edit.oldData.title;
+    const title = state.type === "phim" ? edit.original.title : edit.oldData?.title ?? edit.original.title;
     $("delete-question").textContent = deleteQuestion(title || edit.slug, state.type);
     $("delete").textContent = state.type === "phim" ? "Xóa phim" : "Xóa sách";
     $("delete-zone").hidden = false;

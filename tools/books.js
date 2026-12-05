@@ -62,6 +62,18 @@ export function isPhimFolder(dir) {
   return review?.meta.type === "phim";
 }
 
+// Thư mục truyện KHÔNG có file Kindle (DECISIONS 30): không có notebook.html và notes.json,
+// review.md (không phải phim) có tên gõ tay "title:" (tác giả: "author:", không bắt buộc).
+// Thư mục chỉ có review.md mà không có tên thì vẫn bị bỏ qua (npm run check báo thiếu file).
+export function isPlainTruyenFolder(dir) {
+  if (fs.existsSync(path.join(dir, "notes.json")) || fs.existsSync(path.join(dir, "notebook.html"))) return false;
+  const review = parseReview(dir);
+  return Boolean(review?.meta.title) && review.meta.type !== "phim";
+}
+
+// Truyện có ghi chú (highlight / ghi chú) không. Không có: thẻ "chưa có highlight", trang không có tab Annotation.
+export const hasNotes = (book) => book.data != null;
+
 // Các khóa mới trong review.md (dùng chung cho truyện và phim; khóa nào thiếu thì để trống).
 function itemMeta(meta, type, bookDir) {
   const dropFile = path.join(bookDir, "drop.md");
@@ -81,10 +93,10 @@ function itemMeta(meta, type, bookDir) {
   };
 }
 
-// Mọi truyện (có notes.json) và phim (review.md "type: phim"), mới cập nhật nhất đứng đầu.
+// Mọi truyện (có notes.json, hoặc không có file Kindle) và phim (review.md "type: phim"), mới cập nhật nhất đứng đầu.
 // Mỗi mục: slug (tên thư mục), type ("truyen"/"phim"), title, author (phim: đạo diễn),
 // highlights, notes, chapters, date, added, rating, status, from, to, stoppedAt, dropDate,
-// dropReason, director, year, episodes, minutes, genre, data (cả notes.json; phim thì null).
+// dropReason, director, year, episodes, minutes, genre, data (cả notes.json; phim và truyện không Kindle thì null).
 // dir: thư mục chứa các cuốn (mặc định novels/; bài kiểm tra dùng thư mục tạm).
 export function readBooks(dir = NOVELS_DIR) {
   const books = [];
@@ -101,18 +113,20 @@ export function readBooks(dir = NOVELS_DIR) {
       rating: meta.rating ?? "",
     };
 
-    // Phim: chỉ có review.md + cover.jpg
+    // Không có notes.json: phim, hoặc truyện không có file Kindle (DECISIONS 30).
+    // Cả hai chỉ có review.md (tên + tác giả/đạo diễn gõ tay) + cover.jpg.
     if (!fs.existsSync(notesFile)) {
-      if (meta.type !== "phim") continue;
+      const phim = meta.type === "phim";
+      if (!phim && !isPlainTruyenFolder(bookDir)) continue;
       books.push({
         ...common,
         title: meta.title || slug,
-        author: meta.director ?? "",
+        author: (phim ? meta.director : meta.author) ?? "",
         highlights: 0,
         notes: 0,
         chapters: 0,
-        ...itemMeta(meta, "phim", bookDir),
-        data: null,
+        ...itemMeta(meta, phim ? "phim" : "truyen", bookDir),
+        data: null, // không có ghi chú: trang truyện không có tab Annotation
       });
       continue;
     }
@@ -139,7 +153,7 @@ export function readBooks(dir = NOVELS_DIR) {
   return books.sort((a, b) => dateValue(b.date) - dateValue(a.date));
 }
 
-// Chỉ truyện (có notes.json): cho trang chủ, trang từng cuốn, trang Thêm sách.
+// Chỉ truyện (có hoặc không có file Kindle): cho trang chủ, trang từng cuốn, trang Thêm sách.
 export const readTruyen = (dir) => readBooks(dir).filter((b) => b.type === "truyen");
 
 // Chữ trạng thái: "Đang đọc" (phim: "Đang xem") / "Đã xong" / "Drop".

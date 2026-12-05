@@ -27,6 +27,8 @@
 .head-dropped .book-cover img { filter: grayscale(.85); }
 .stats { display: flex; gap: 28px; margin: 16px 0 22px; list-style: none; font: 400 11px var(--mono); letter-spacing: 1px; text-transform: uppercase; }
 .stats b { display: block; font: 500 44px/1 var(--tall); letter-spacing: 0; }
+/* Truyện chưa có highlight: một dòng nhỏ thay cho 3 ô số (không có tab Annotation) */
+.no-hl { margin: 18px 0 22px; font: italic 500 17px var(--hand); color: var(--script); }
 
 /* 2 nút tab, nút đang chọn tô navy */
 .tabs { display: inline-flex; padding: 4px; background: var(--paper); border-radius: 99px; }
@@ -76,6 +78,11 @@
 .info-card .rating { display: block; margin-bottom: 12px; color: var(--navy); }
 .links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 10px; }
 .btn { display: inline-flex; padding-bottom: 3px; border-bottom: 1px solid; font: 500 12px var(--mono); letter-spacing: 1.5px; color: var(--navy); }
+/* Nút vàng "Nghe lại trên kệ Đang đọc" (khi truyện cùng tên thư mục đang có trên kệ Đang đọc) */
+.listen-again { display: inline-flex; gap: 6px; align-items: center; margin-top: 6px; padding: 6px 14px; border-radius: 99px;
+  background: var(--yellow); color: var(--ink); font: 500 13px var(--sans); }
+.listen-again:hover { background: var(--paper-hover); }
+.listen-again svg { width: 12px; height: 12px; fill: var(--navy); }
 .muted { font: 400 12px var(--mono); color: var(--muted); }
 /* Thẻ "Vì sao drop" (truyện drop): cột phải, thẻ review xuống dưới nó */
 .info-card.drop ~ .review { grid-column: 2; }

@@ -35,6 +35,7 @@ export const dropWhen = (item) => [item.stoppedAt && `dừng ở ${item.stoppedA
 // item: một mục của readBooks() (books.js).
 // opts.kicker: chữ nhỏ trên tên ("sổ tay đọc" / "nhật ký xem phim").
 // opts.stats: 3 ô số, dạng [[số, chữ], ...] (số/chữ chưa thoát ký tự).
+//   null = không có ô số; khi đó hiện dòng nhỏ opts.emptyLine (vd "chưa có highlight.").
 // opts.cover: thẻ ảnh bìa/poster (HTML). opts.actions: hàng nút dưới cùng (HTML).
 export function renderDetailHead(item, opts) {
   const dates = dateLine(item);
@@ -42,7 +43,7 @@ export function renderDetailHead(item, opts) {
   // Có nhãn: điểm và nhãn chung một dòng. Không có: giữ đúng thẻ điểm như cũ.
   const rating = tag ? `<p class="rating-line">${tag} ${renderRating(item.rating)}</p>` : renderRating(item.rating);
   // Số/chữ dài (vd thể loại "Tâm lý, chính kịch") thì chữ nhỏ lại cho vừa (class "long")
-  const stats = opts.stats
+  const stats = (opts.stats ?? [])
     .map(([value, label]) => `      <li${String(value).length > 10 ? ' class="long"' : ""}><b>${escape(value)}</b><span>${escape(label)}</span></li>`)
     .join("\n");
   const lines = [
@@ -54,11 +55,11 @@ export function renderDetailHead(item, opts) {
     `    <p class="author">${escape(item.author)}</p>`,
   ];
   if (dates) lines.push(`    <p class="facts">${escape(dates)}</p>`);
+  lines.push(`    ${rating}`);
+  // Không có 3 ô số (truyện chưa có highlight): một dòng nhỏ thay vào
+  if (opts.stats) lines.push(`    <ul class="stats">`, stats, `    </ul>`);
+  else lines.push(`    <p class="no-hl">${escape(opts.emptyLine ?? "")}</p>`);
   lines.push(
-    `    ${rating}`,
-    `    <ul class="stats">`,
-    stats,
-    `    </ul>`,
     `    ${opts.actions}`,
     `  </div>`,
     `</section>`
