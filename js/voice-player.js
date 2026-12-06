@@ -17,7 +17,13 @@
 // Dự phòng (bước D): giọng Azure tiếng Việt báo "hết lượt" (quota) hai lần -> tự đổi sang giọng Google
 // cùng giới (js/voice-helpers.js backupVoices), đọc tiếp đúng khúc đó, hiện một dòng nhắc nhỏ.
 // Giọng người dùng chọn vẫn giữ nguyên (state().voice), lần sau mở trang lại thử Azure trước.
-import { makeChunks, paraAtTime, silentMp3, findVoice, backupVoices } from "./voice-helpers.js";
+// Giọng VieNeu "đọc sẵn" (DECISIONS 41, mã "vieneu:<giọng>"): cách lấy tiếng thứ hai. Chương đã có MP3
+// (vieneu.chapter(...) trả { url, starts, duration }) = MỘT "khúc" dài cả chương, phát thẳng từ /api/giong
+// (không tải về trước, không đếm lượt Azure/Google); đoạn đang đọc = starts (giây thật), bấm đoạn = tua.
+// Chương chưa có MP3 -> đọc chương đó bằng giọng dự phòng (fallback = giọng thường người dùng chọn gần nhất)
+// như mọi giọng khác, kèm một dòng nhắc; tới chương có MP3 thì tự quay lại MP3.
+import { makeChunks, paraAtTime, silentMp3, findVoice, backupVoices, isVieneuVoice, shortVoiceName } from "./voice-helpers.js";
+import { paraAtSecond } from "./vieneu-helpers.js";
 import { azureChars } from "./azure-usage.js";
 
 export class VoiceError extends Error {
@@ -45,7 +51,8 @@ export async function fetchVoice(text, voice) {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // sleep = hàm chờ (bài kiểm tra thay bằng chờ ngắn cho nhanh).
-export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio = fetchVoice, sleep = wait }) {
+// vieneu = js/vieneu-source.js (không có -> không có giọng VieNeu); fallback = giọng thường dùng khi chương chưa có MP3.
+export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio = fetchVoice, sleep = wait, vieneu = null, fallback = null }) {
   const st = {
     chapter: 0, // chương đang nghe (đếm từ 0)
     para: 0, // đoạn đang nghe (data-i); bước C lưu cặp (chapter, para) để nghe tiếp trên máy khác
@@ -54,6 +61,8 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     inAudio: null, // khúc đã nằm trong <audio> (null = chưa có, hoặc chỉ là tiếng im lặng mở khóa)
     voice, // giọng người dùng chọn
     backup: null, // giọng Google đang thay cho giọng Azure hết lượt (null = không)
+    fallback: fallback ?? (isVieneuVoice(voice) ? "vi-VN-HoaiMyNeural" : voice), // giọng thường gần nhất (đọc chương chưa có MP3 VieNeu)
+    note: "", // dòng nhắc của chương đang nghe ("Chương này chưa có giọng VieNeu…")
     rate,
     want: false, // người dùng muốn đang phát
     loading: false,
@@ -78,7 +87,18 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     audio.pause();
   }
 
-  const activeVoice = () => st.backup ?? st.voice; // giọng thật sự đang đọc
+  const ttsVoice = () => (isVieneuVoice(st.voice) ? st.fallback : st.voice); // giọng đọc trực tiếp (Azure/Google)
+  const activeVoice = () => st.backup ?? ttsVoice(); // giọng thật sự đang đọc
+  // Chương i đã có MP3 VieNeu chưa (chỉ khi đang chọn giọng VieNeu) -> { url, starts, duration } hoặc null
+  async function mp3Chapter(i, paras) {
+    if (!vieneu || !isVieneuVoice(st.voice) || i >= host.chapterCount()) return null;
+    try {
+      return await vieneu.chapter(st.voice, i, host.chapterTitle(i), paras ?? (await host.paragraphs(i)));
+    } catch {
+      return null;
+    }
+  }
+  const fallbackNote = () => `Chương này chưa có giọng VieNeu, đang đọc bằng ${shortVoiceName(ttsVoice())}.`;
   const keyOf = (chunk) => `${activeVoice()}\n${chunk.text}`;
   // Dòng nhắc khi đang đọc bằng giọng dự phòng, ví dụ "… bằng giọng Aoede của Google."
   const backupNote = () => `Azure hết lượt, đang đọc bằng giọng ${findVoice(st.backup).label.split(" · ")[0]} của Google.`;
@@ -95,6 +115,7 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
 
   // Lấy file MP3 của một khúc (dùng lại nếu đã tải / đang tải).
   function audioUrl(chunk) {
+    if (chunk.mp3) return Promise.resolve(chunk.mp3.url); // MP3 VieNeu: phát thẳng từ máy chủ (có Range để tua)
     const key = keyOf(chunk);
     if (!cache.has(key)) {
       const voice = activeVoice();
@@ -130,6 +151,7 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
   // Khúc đầu của chương sau (để tải trước), hoặc null.
   async function firstChunkOf(i) {
     if (i >= host.chapterCount()) return null;
+    if (await mp3Chapter(i)) return null; // chương sau có MP3 VieNeu: không tốn lượt đọc trước
     const chunks = makeChunks(await host.paragraphs(i), { title: host.chapterTitle(i) });
     return chunks[0] ?? null;
   }
@@ -168,10 +190,10 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
       return await audioUrl(chunk);
     } catch (e) {
       if (e.code !== "quota" || token !== st.token) throw e;
-      const backups = backupVoices(st.voice);
+      const backups = backupVoices(ttsVoice());
       // Đang dùng giọng dự phòng mà nó cũng tới 90% -> thử giọng dự phòng kế tiếp (Chirp -> WaveNet)
       if (st.backup) return useBackup(chunk, token, backups.slice(backups.indexOf(st.backup) + 1), e);
-      if (findVoice(st.voice)?.provider === "google") throw e;
+      if (findVoice(ttsVoice())?.provider === "google") throw e;
       events.onMessage("Máy đọc đang bận, thử lại sau vài giây…");
       await sleep(backups.length ? 3000 : 8000);
       if (token !== st.token) throw e;
@@ -219,7 +241,7 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
       return;
     }
     if (token !== st.token) return;
-    events.onMessage(st.backup ? backupNote() : "");
+    events.onMessage(st.backup ? backupNote() : st.note);
     audio.loop = false;
     audio.src = url;
     st.inAudio = chunk;
@@ -233,7 +255,10 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     setState({ loading: false });
     if (st.want) await audio.play().catch(() => setState({ want: false }));
     if (token !== st.token) return;
-    if (isGoogle()) waitPrefetch = true; // tải trước khi gần hết khúc (xem "timeupdate")
+    if (chunk.mp3) {
+      prune([]); // bỏ các khúc giọng thường của chương trước
+      mp3Chapter(st.chapter + 1).catch(() => {}); // tính sẵn dấu vân tay chương sau: sang chương nhanh hơn
+    } else if (isGoogle()) waitPrefetch = true; // tải trước khi gần hết khúc (xem "timeupdate")
     else prefetch();
   }
 
@@ -243,11 +268,40 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     const token = ++st.token;
     const paras = await host.paragraphs(chapter);
     if (token !== st.token || chapter !== st.chapter) return;
+    st.note = "";
+    if (isVieneuVoice(st.voice)) {
+      const mp3 = await mp3Chapter(chapter, paras);
+      if (token !== st.token || chapter !== st.chapter) return;
+      if (mp3) return startMp3(mp3, from);
+    }
     st.chunks = makeChunks(paras, { from, title: from === 0 ? host.chapterTitle(chapter) : "" });
     st.k = -1;
     st.inAudio = null;
     if (!st.chunks.length) return finishChapter(); // chương không có chữ (chỉ có hình)
+    if (isVieneuVoice(st.voice)) st.note = fallbackNote();
     playChunk(0);
+  }
+
+  // Giây bắt đầu đoạn `from` trong MP3 (đoạn 0 = từ đầu file, kể cả tên chương)
+  const mp3At = (mp3, from) => (from > 0 ? mp3.starts[Math.min(from, mp3.starts.length - 1)] ?? 0 : 0);
+  // Đoạn ứng với giây t (-1 = còn đang đọc tên chương, trước đoạn 0)
+  const mp3Para = (mp3, t) => (mp3.starts.length && t < mp3.starts[0] ? -1 : paraAtSecond(mp3.starts, t));
+
+  // Nghe MP3 VieNeu của chương hiện tại từ đoạn `from`. Đúng file đó đang nằm trong <audio> -> chỉ tua.
+  function startMp3(mp3, from) {
+    const at = mp3At(mp3, from);
+    if (current() && st.inAudio.mp3?.url === mp3.url) {
+      events.onMessage(st.backup ? backupNote() : "");
+      audio.currentTime = at;
+      setPara(mp3Para(mp3, at));
+      setState({ loading: false });
+      if (st.want) audio.play().catch(() => setState({ want: false }));
+      return;
+    }
+    st.chunks = [{ mp3, text: "", parts: [{ i: from === 0 && mp3.starts[0] > 0 ? -1 : from }] }];
+    st.k = -1;
+    st.inAudio = null;
+    playChunk(0, { at });
   }
 
   // Hết chương: sang chương sau (trang hiện chương mới rồi gọi chapterShown -> nghe tiếp).
@@ -274,6 +328,11 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
 
   // Khúc thật trong <audio> đúng là khúc đang nghe (không phải tiếng im lặng, không phải khúc cũ)
   const current = () => st.inAudio !== null && st.inAudio === st.chunks[st.k];
+  // Đang phát MP3 VieNeu: { duration, position } thật của chương (thanh tiến độ, màn hình khóa); không thì null.
+  function clock() {
+    if (!current() || !st.inAudio.mp3 || !(audio.duration > 0)) return null;
+    return { duration: audio.duration, position: Math.min(audio.currentTime, audio.duration) };
+  }
 
   // Hết một khúc: sang khúc sau ngay trong sự kiện này (máy khóa màn hình vẫn chạy được).
   audio.addEventListener("ended", () => {
@@ -285,6 +344,7 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
   });
   audio.addEventListener("timeupdate", () => {
     if (!current() || st.loading || !audio.duration) return;
+    if (st.inAudio.mp3) return setPara(mp3Para(st.inAudio.mp3, audio.currentTime)); // giây thật của từng đoạn
     setPara(paraAtTime(st.inAudio, audio.currentTime, audio.duration));
     // Giọng Google: còn khoảng GOOGLE_LEAD giây nghe thật (tính cả tốc độ) mới tải khúc sau
     if (waitPrefetch && st.want && (audio.duration - audio.currentTime) / st.rate <= GOOGLE_LEAD) {
@@ -376,9 +436,24 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
       audio.playbackRate = rate;
     },
 
+    // Đang phát MP3 VieNeu: { duration, position } thật của chương (thanh tiến độ, màn hình khóa); không thì null.
+    clock,
+
+    // Kéo thanh màn hình khóa tới giây `seconds`: chỉ được khi đang có MP3 VieNeu (giây thật) -> true.
+    seekTo(seconds) {
+      if (!clock()) return false;
+      audio.currentTime = Math.min(Math.max(seconds, 0), audio.duration - 0.05);
+      setPara(mp3Para(st.inAudio.mp3, audio.currentTime));
+      return true;
+    },
+
     // Đổi giọng: bỏ hết file của giọng cũ; đang nghe thì đọc lại từ đoạn hiện tại.
-    setVoice(voice) {
+    // fallback (không bắt buộc) = giọng thường dự phòng mới (đổi ngôn ngữ sách); chọn giọng thường thì nó thành dự phòng.
+    setVoice(voice, fallback) {
       st.voice = voice;
+      if (fallback) st.fallback = fallback;
+      else if (!isVieneuVoice(voice)) st.fallback = voice;
+      st.note = "";
       st.backup = null;
       st.token++;
       hush();

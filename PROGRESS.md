@@ -2,7 +2,7 @@
 
 Short status page: rewrite it, do not append a diary. Verification details go in commit messages.
 
-## Where we are (2026-12-06, VieNeu step 2 done)
+## Where we are (2026-12-06, VieNeu step 3 done)
 - Live at https://whitemathuat-library.pages.dev (= `main`). Daily work on branch `dev`; it goes live only with `/len-mang`. Not online yet: `git log online..HEAD --oneline`.
 - Generator is JavaScript (DECISIONS 4): `npm run parse`, `npm run covers`, `npm run build`, `npm run check`.
 - Done on `dev`, checked by machine, mostly NOT yet tried by the user online:
@@ -20,8 +20,9 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 
 ## VieNeu-TTS (free Vietnamese voice, pre-made MP3s): 4-step plan OK'd 2026-12-06
 1. DONE (DECISIONS 39): installed on this PC (`C:\Users\Admin\Tools\vieneu`, `tools/vieneu/README.md`), samples in `C:\Users\Admin\Music\vieneu-nghe-thu\` (6 voices + 2 int8). Speed: int8 ≈ 7 h, fp32 ≈ 10 h of PC time per 10-hour book. Default voice Ngọc Huyền. User: listen to the samples, say if another voice or int8 sounds worse.
-2. DONE (DECISIONS 40): `tools/vieneu/make_audio.py` → R2 `dev/giong/me-muoi/ngoc-huyen/` (`manifest.json` + MP3 per chapter), served by `/api/giong` (Range). Uploaded: me-muoi reader chapters 2–3 (chapter 1 = empty cover page, no MP3): "Giới thiệu" 4.8 min / 1.7 MB, "Chương 1" 6.8 min / 2.5 MB, int8 ran ×1.7–1.9 real time. Whole book: double-click `tools/vieneu/doc-ca-cuon.cmd` (≈ 5 h, resumable, uploads each chapter). `/api/giong` not yet tried on Cloudflare (needs a dev deploy = a push to `dev`).
-3. Reader: voice "VieNeu (đọc sẵn)" plays those MP3s via `/api/giong?sach=&giong=ngoc-huyen&tep=` (manifest first; chapters missing from the manifest = not ready / stale when `chapterHash` differs); tap a paragraph = `currentTime = starts[i]`, highlight via `paraAtSecond`; lock screen + saved position keep working.
+2. DONE (DECISIONS 40): `tools/vieneu/make_audio.py` → R2 `dev/giong/me-muoi/ngoc-huyen/` (`manifest.json` + MP3 per chapter), served by `/api/giong` (Range). Uploaded: me-muoi reader chapters 2–3 (chapter 1 = empty cover page, no MP3): "Giới thiệu" 4.8 min / 1.7 MB, "Chương 1" 6.8 min / 2.5 MB, int8 ran ×1.7–1.9 real time. Whole book: double-click `tools/vieneu/doc-ca-cuon.cmd` (≈ 5 h, resumable, uploads each chapter). `/api/giong` first tried on Cloudflare with step 3.
+3. DONE (DECISIONS 41): reader voice "VieNeu · Ngọc Huyền (đọc sẵn)" (top of the voice menu, only on books with a manifest). Ready chapter = its MP3 (tap a paragraph = jump there, real time bar, speed, lock screen, saved position, no Azure/Google count); chapter without MP3 = read by the last normal voice (default HoàiMy) + small note, back to MP3 at the next ready chapter. Checked by machine (fake `<audio>`) + headless Edge desktop / 375 px with a stub server. NOT yet tried on Cloudflare (real R2 + login) or a phone.
+   **User tries on the dev preview** (after this push, wait 1–2 min): https://dev.whitemathuat-library.pages.dev/dang-doc/doc.html?sach=me-muoi&chuong=2 (book `me-muoi`) → "Giới thiệu" → voice menu → "VieNeu · Ngọc Huyền (đọc sẵn)" → tap a paragraph (should jump there) → listen into "Chương 1" (still VieNeu) → "Chương 2" should switch to HoàiMy with the note. Phone: voice pill shows "VieNeu · Ng…" (long name cut, like other long voice names).
 4. "Xóa giọng đọc" button, MP3s deleted with the book, "x / 10 GB" line on Cài đặt.
 
 ## Next steps

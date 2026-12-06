@@ -1,6 +1,7 @@
 // Phát MP3 giọng VieNeu "đọc sẵn" từ kho R2 (DECISIONS 40). Nằm sau cổng mật khẩu như mọi trang.
 //   GET /api/giong?sach=<slug>&giong=<giọng>&tep=manifest.json  -> danh sách chương + giây bắt đầu từng đoạn
 //   GET /api/giong?sach=<slug>&giong=<giọng>&tep=ch001.mp3      -> MP3 của chương 1
+//   GET /api/giong?sach=<slug>                                  -> { voices: [...] } các giọng đã có (DECISIONS 41)
 // Hỗ trợ "Range" (trình duyệt xin từng khúc file khi tua / bấm vào một đoạn): trả 206 + Content-Range.
 // File nằm ở "<nhánh>/giong/<slug>/<giọng>/<tệp>" (làm trên máy tính bằng tools/vieneu/make_audio.py).
 
@@ -17,6 +18,8 @@ export async function handleGiong(request, env) {
     const slug = checkSlug({ slug: url.searchParams.get("sach") });
     const voice = url.searchParams.get("giong") ?? "";
     const file = url.searchParams.get("tep") ?? "";
+    // Không hỏi giọng / file nào: trả danh sách giọng đã có cho cuốn này (trang đọc hỏi một lần lúc mở sách)
+    if (!voice && !file) return await listVoices(epubBucket(env), branch, slug);
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(voice) || !isAudioFile(file)) throw new UserError("Tên giọng hoặc tên file không hợp lệ", 400);
 
     const bucket = epubBucket(env);
@@ -56,4 +59,23 @@ export async function handleGiong(request, env) {
   }
 }
 
-export const onRequest = (context) => handleGiong(context.request, context.env);
+// Các thư mục giọng trong "<nhánh>/giong/<slug>/" -> { ok, voices: ["ngoc-huyen", ...] } (chưa có -> []).
+// Trang đọc tự hỏi manifest.json của từng giọng (thư mục chưa có manifest thì bỏ qua).
+async function listVoices(bucket, branch, slug) {
+  const prefix = `${branch}/giong/${slug}/`;
+  const voices = [];
+  let cursor;
+  do {
+    const page = await bucket.list({ prefix, delimiter: "/", cursor });
+    for (const p of page.delimitedPrefixes ?? []) {
+      const id = p.slice(prefix.length).replace(/\/$/, "");
+      if (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) voices.push(id);
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return new Response(JSON.stringify({ ok: true, voices }), {
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache" },
+  });
+}
+
+export const onRequest =(context) => handleGiong(context.request, context.env);

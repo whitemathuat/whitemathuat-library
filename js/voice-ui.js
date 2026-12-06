@@ -4,28 +4,37 @@
 // Giọng (theo ngôn ngữ sách) và tốc độ được nhớ trong trình duyệt này (localStorage).
 // Màn hình khóa (bước C): js/voice-media.js. Nhớ chỗ nghe: trang đọc nhận hooks.onPosition(force)
 // mỗi khi đoạn đổi lúc đang nghe (force = false), khi dừng hoặc đổi chương (force = true).
+// Giọng VieNeu đọc sẵn (DECISIONS 41): chỉ hiện trong danh sách khi cuốn này có manifest (js/vieneu-source.js);
+// giọng thường chọn gần nhất được nhớ riêng ("dang-doc:voice-tts:<ngôn ngữ>") để đọc chương chưa có MP3.
 import { createPlayer } from "./voice-player.js";
 import { setupMediaSession } from "./voice-media.js";
-import { voicesFor, SPEED_MIN, SPEED_MAX, SPEED_PRESETS, isSpeed, stepSpeed, speedLabel, minutesLeft } from "./voice-helpers.js";
+import { voicesFor, isVieneuVoice, SPEED_MIN, SPEED_MAX, SPEED_PRESETS, isSpeed, stepSpeed, speedLabel, minutesLeft } from "./voice-helpers.js";
 
 const $ = (id) => document.getElementById(id);
 
 // info = sách (slug, lang...), host = trang đọc (xem js/voice-player.js),
 // hooks = { onPosition(force), onPlaying(playing), onAzureChars(n) } (không bắt buộc).
-export function setupVoice(info, host, hooks = {}) {
+// vieneu = { source, voices: [{ id, label }] } giọng VieNeu của cuốn này (không bắt buộc).
+export function setupVoice(info, host, hooks = {}, vieneu = null) {
   let voiceKey = "";
+  let ttsKey = "";
   const select = $("pl-voice");
-  // Điền danh sách giọng của một ngôn ngữ, trả về giọng được chọn (giọng đã nhớ, hoặc giọng đầu tiên).
+  // Điền danh sách giọng của một ngôn ngữ (giọng VieNeu của cuốn này đứng đầu, nếu có).
+  // Trả về { chosen, fallback }: giọng được chọn (đã nhớ, hoặc giọng thường đầu tiên) + giọng thường dự phòng.
   function fillVoices(lang) {
     const voices = voicesFor(lang);
+    const extra = vieneu?.voices ?? [];
     voiceKey = `dang-doc:voice:${voices[0].lang}`;
+    ttsKey = `dang-doc:voice-tts:${voices[0].lang}`;
     const saved = localStorage.getItem(voiceKey);
-    const chosen = voices.some((v) => v.id === saved) ? saved : voices[0].id;
+    const isTts = (id) => voices.some((v) => v.id === id);
+    const fallback = isTts(saved) ? saved : isTts(localStorage.getItem(ttsKey)) ? localStorage.getItem(ttsKey) : voices[0].id;
+    const chosen = isTts(saved) || extra.some((v) => v.id === saved) ? saved : fallback;
     select.replaceChildren();
-    for (const v of voices) select.add(new Option(v.label, v.id, false, v.id === chosen));
-    return chosen;
+    for (const v of [...extra, ...voices]) select.add(new Option(v.label, v.id, false, v.id === chosen));
+    return { chosen, fallback };
   }
-  const voice = fillVoices(info.lang);
+  const { chosen: voice, fallback } = fillVoices(info.lang);
   const savedRate = Number(localStorage.getItem("dang-doc:speed"));
   const rate = isSpeed(savedRate) ? savedRate : 1;
   let paras = []; // các đoạn của chương đang hiện (để tính tiến độ)
@@ -44,13 +53,18 @@ export function setupVoice(info, host, hooks = {}) {
   }
 
   // Tiến độ: "Đoạn x / y", thanh màu vàng, thời gian còn lại ước chừng
+  // Giọng VieNeu đọc sẵn: thanh và số phút theo giây thật của MP3 (player.clock()).
   function showProgress() {
     const total = paras.length;
     const i = Math.min(current, Math.max(total - 1, 0));
+    const rate = player.state().rate;
+    const real = player.clock();
     $("pl-pos").textContent = total ? `Đoạn ${i + 1} / ${total}` : "";
-    $("pl-bar").style.width = `${total ? Math.round(((i + 1) / total) * 100) : 0}%`;
+    const share = real ? real.position / real.duration : total ? (i + 1) / total : 0;
+    $("pl-bar").style.width = `${Math.round(share * 100)}%`;
     const chars = paras.slice(i).reduce((sum, p) => sum + p.text.length, 0);
-    $("pl-left").textContent = total ? `còn ≈ ${minutesLeft(chars, player.state().rate)} phút` : "";
+    const minutes = real ? Math.max(0, Math.round((real.duration - real.position) / rate / 60)) : minutesLeft(chars, rate);
+    $("pl-left").textContent = total ? `còn ${real ? "" : "≈ "}${minutes} phút` : "";
   }
 
   // Phần trên màn hình không bị thanh phát che (điện thoại: thanh ở dưới cùng)
@@ -81,6 +95,8 @@ export function setupVoice(info, host, hooks = {}) {
     audio: $("pl-audio"),
     host,
     voice,
+    fallback,
+    vieneu: vieneu?.source ?? null,
     rate,
     events: {
       onPara(i) {
@@ -108,6 +124,14 @@ export function setupVoice(info, host, hooks = {}) {
   });
 
   media = setupMediaSession({ info, host, player, paras: () => paras });
+  // MP3 VieNeu vừa bắt đầu phát / vừa tua: cập nhật thanh tiến độ (trang + màn hình khóa) theo giây thật
+  for (const type of ["playing", "seeked"]) {
+    $("pl-audio").addEventListener(type, () => {
+      if (!player.clock()) return;
+      showProgress();
+      media.position(current, player.state().rate);
+    });
+  }
 
   // Nút
   $("pl-play").addEventListener("click", () => player.toggle());
@@ -148,6 +172,7 @@ export function setupVoice(info, host, hooks = {}) {
   });
   select.addEventListener("change", () => {
     localStorage.setItem(voiceKey, select.value);
+    if (!isVieneuVoice(select.value)) localStorage.setItem(ttsKey, select.value); // giọng dự phòng cho chương chưa có MP3
     player.setVoice(select.value);
   });
   // "Chương": mở mục lục và cuộn tới chương đang nghe
@@ -181,7 +206,8 @@ export function setupVoice(info, host, hooks = {}) {
     player,
     // Sách vừa được đổi ngôn ngữ: đổi danh sách giọng và đọc tiếp bằng giọng mới.
     setLanguage(lang) {
-      player.setVoice(fillVoices(lang));
+      const { chosen, fallback } = fillVoices(lang);
+      player.setVoice(chosen, fallback);
     },
     // Trang vừa hiện chương i với các đoạn `list`.
     chapterShown(i, list) {

@@ -4,7 +4,8 @@
 // Trình duyệt không có Media Session thì mọi hàm ở đây không làm gì.
 //
 // Giới hạn đã biết: iPhone thường chỉ hiện MỘT cặp nút hai bên (lùi/tới 15 giây, không có nút chương);
-// thanh tiến độ là ước chừng (giọng đọc thật nhanh/chậm hơn một chút).
+// thanh tiến độ là ước chừng (giọng đọc thật nhanh/chậm hơn một chút). Riêng giọng VieNeu đọc sẵn
+// (DECISIONS 41) có MP3 cả chương: thanh dùng giây thật (player.clock()) và kéo thanh = tua đúng chỗ.
 import { chapterClock, paraAtSecond } from "./position-helpers.js";
 
 // info = sách (title, author, slug, cover); host = trang đọc; player = js/voice-player.js;
@@ -29,6 +30,7 @@ export function setupMediaSession({ info, host, player, paras }) {
   set("seekforward", (d) => player.skip(d?.seekOffset || 15));
   // Kéo thanh tiến độ tới giây nào -> nghe từ đoạn ở đó (đang dừng thì chỉ đặt sẵn chỗ)
   set("seekto", (d) => {
+    if (player.seekTo?.(d?.seekTime ?? 0)) return; // MP3 VieNeu: tua đúng giây
     const i = paraAtSecond(paras(), d?.seekTime ?? 0);
     if (player.state().playing) player.playFrom(i);
     else player.cue(i);
@@ -54,6 +56,8 @@ export function setupMediaSession({ info, host, player, paras }) {
       if (!ms.setPositionState) return;
       const list = paras();
       try {
+        const real = player.clock?.(); // MP3 VieNeu: độ dài và giây thật
+        if (real) return ms.setPositionState({ ...real, playbackRate: rate });
         if (!list.length) return ms.setPositionState();
         const { duration, position } = chapterClock(list, para);
         ms.setPositionState({ duration, position, playbackRate: rate });

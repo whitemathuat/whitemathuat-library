@@ -7,6 +7,7 @@
 // Trình phát giọng đọc (bước B): js/voice-ui.js; trang này là "host" của nó (xem js/voice-player.js).
 // Highlight + ghi chú (DECISIONS 29 bước 2): js/highlight-ui.js.
 // Đưa vào thư viện / cập nhật / drop + hộp hỏi "Xóa khỏi kệ" theo tình hình (bước 3): js/library-sync.js.
+// Giọng VieNeu đọc sẵn (DECISIONS 41): js/vieneu-source.js, hỏi cùng lúc với tải sách.
 import { openEpub } from "./epub-book.js";
 import { setupVoice } from "./voice-ui.js";
 import { createPositionSync } from "./listen-position.js";
@@ -15,6 +16,7 @@ import { azureWarning } from "./azure-usage.js";
 import { LANG_LABELS, readerParams, clampChapter, chapterView, epubUrl } from "./dang-doc-helpers.js";
 import { setupHighlights } from "./highlight-ui.js";
 import { setupLibrarySync } from "./library-sync.js";
+import { createVieneuSource } from "./vieneu-source.js";
 
 const $ = (id) => document.getElementById(id);
 const books = JSON.parse($("shelf-books").textContent);
@@ -240,6 +242,9 @@ async function start() {
   $("side-actions").hidden = false;
   $("toc").open = !matchMedia("(max-width: 760px)").matches; // máy tính: mở sẵn mục lục
   $("chapter-num").textContent = "Đang tải sách…";
+  // Hỏi giọng VieNeu (MP3 đọc sẵn) trong lúc tải sách: không phải chờ thêm
+  const vieneu = createVieneuSource(info.slug);
+  const vieneuVoices = vieneu.load().catch(() => []);
   try {
     const res = await fetch(epubUrl(info));
     if (!res.ok) {
@@ -267,7 +272,7 @@ async function start() {
       sync.note(reader.voice.player.state(), force);
     },
     onAzureChars: (n) => sync.countAzure(n),
-  });
+  }, { source: vieneu, voices: await vieneuVoices });
   reader.notes = setupHighlights(info, {
     chapter: () => reader.chapter,
     chapterTitle: (i) => reader.epub.chapters[i]?.title,

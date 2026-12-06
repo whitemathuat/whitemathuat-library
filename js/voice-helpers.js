@@ -37,6 +37,14 @@ export function voicesFor(lang) {
 
 export const findVoice = (id) => VOICES.find((v) => v.id === id) ?? null;
 
+// Giọng VieNeu "đọc sẵn" (DECISIONS 41): không nằm trong VOICES vì mỗi cuốn có giọng riêng
+// (manifest.json trong R2). Mã giọng trên trang = "vieneu:<tên giọng không dấu>", ví dụ "vieneu:ngoc-huyen".
+export const VIENEU_PREFIX = "vieneu:";
+export const isVieneuVoice = (id) => /^vieneu:[a-z0-9]+(-[a-z0-9]+)*$/.test(String(id ?? ""));
+export const vieneuLabel = (name) => `VieNeu · ${name} (đọc sẵn)`;
+// Tên ngắn của một giọng để viết trong câu nhắc: "HoàiMy · nữ" -> "HoàiMy"
+export const shortVoiceName = (id) => (findVoice(id)?.label ?? String(id ?? "")).split(" · ")[0];
+
 // Giọng Google dự phòng cho một giọng Azure (cùng ngôn ngữ, cùng giới; Chirp 3 HD trước, rồi WaveNet).
 // Chỉ sách tiếng Việt có giọng Google; giọng khác (hoặc chính giọng Google) -> danh sách rỗng.
 // Mỗi loại chỉ lấy giọng đầu tiên: các giọng cùng loại chung một phần miễn phí, hết là hết cả loại.

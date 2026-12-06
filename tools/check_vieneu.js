@@ -2,7 +2,10 @@
 // - kế hoạch đọc (tools/vieneu/plan.js) chia đoạn ĐÚNG như trang đọc (js/epub-book.js + chapterView),
 //   nên đoạn i trong MP3 = đoạn data-i trên trang; bỏ đoạn không có chữ, bỏ chữ Hán, chương trống không làm MP3;
 // - giây bắt đầu từng đoạn, manifest.json (bỏ chương có chữ đã đổi), tìm đoạn theo giây;
-// - máy chủ /api/giong với kho R2 giả: đúng chỗ file, chặn tên lạ, tua bằng Range (206 / 416).
+// - máy chủ /api/giong với kho R2 giả: đúng chỗ file, chặn tên lạ, tua bằng Range (206 / 416), danh sách giọng;
+// - trang đọc (DECISIONS 41): js/vieneu-source.js (manifest, dấu vân tay, hỏi lại manifest) và trình phát với
+//   <audio> giả: phát MP3, bấm đoạn = tua, chương chưa có -> giọng dự phòng + dòng nhắc -> quay lại MP3,
+//   tốc độ, thanh tiến độ thật, màn hình khóa, nhớ chỗ nghe, KHÔNG đếm lượt Azure khi nghe MP3.
 // Chạy trong npm run check (tools/check.js).
 import fs from "node:fs";
 import os from "node:os";
@@ -14,6 +17,13 @@ import { chapterView } from "../js/dang-doc-helpers.js";
 import * as v from "../js/vieneu-helpers.js";
 import { handleGiong } from "../functions/api/giong.js";
 import { ROOT_DIR } from "./utils.js";
+import { FakeAudio, settle } from "./check_voice.js";
+import { createPlayer } from "../js/voice-player.js";
+import { setupMediaSession } from "../js/voice-media.js";
+import { createVieneuSource } from "../js/vieneu-source.js";
+import { createPositionSync } from "../js/listen-position.js";
+import { cleanPosition } from "../js/position-helpers.js";
+import { isVieneuVoice } from "../js/voice-helpers.js";
 
 const DEV = "https://dev.whitemathuat-library.pages.dev/api/giong";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -109,6 +119,13 @@ function rangeR2(files) {
       const body = opts?.range ? data.subarray(opts.range.offset, opts.range.offset + opts.range.length) : data;
       return { body, size: data.length };
     },
+    // Đủ cho danh sách giọng: prefix + delimiter "/" -> các "thư mục" con
+    list: async ({ prefix = "", delimiter } = {}) => {
+      const keys = [...store.keys()].filter((k) => k.startsWith(prefix));
+      if (!delimiter) return { objects: keys.map((key) => ({ key, size: store.get(key).length })), delimitedPrefixes: [], truncated: false };
+      const dirs = new Set(keys.map((k) => k.slice(prefix.length)).filter((r) => r.includes(delimiter)).map((r) => prefix + r.split(delimiter)[0] + delimiter));
+      return { objects: [], delimitedPrefixes: [...dirs], truncated: false };
+    },
   };
 }
 
@@ -143,6 +160,188 @@ async function checkServer(errors) {
   if (res.status !== 405) errors.push("/api/giong: POST phải bị chặn");
   res = await call(q + "ch001.mp3", { e: {} });
   if (res.status !== 503) errors.push("/api/giong: chưa gắn R2 phải báo 503");
+  // Danh sách giọng của một cuốn (trang đọc hỏi lúc mở sách)
+  res = await call("sach=me-muoi");
+  const list = await res.json().catch(() => ({}));
+  if (res.status !== 200 || !same(list.voices, ["ngoc-huyen"]) || res.headers.get("Cache-Control") !== "no-cache") errors.push(`/api/giong: danh sách giọng sai: ${JSON.stringify(list)}`);
+  res = await call("sach=sach-khac");
+  if (!same((await res.json().catch(() => ({}))).voices, [])) errors.push("/api/giong: cuốn chưa có giọng phải trả danh sách rỗng");
+}
+
+// ---------- Trang đọc (DECISIONS 41) ----------
+const para = (c, i) => ({ text: `Chương ${c} đoạn ${i}. ` + "Mưa rơi trên mái ngói cũ, gió lật những tán bàng. ".repeat(8), heading: false });
+const READER_BOOK = [0, 1, 2].map((c) => Array.from({ length: 4 }, (_, i) => para(c, i)));
+const TITLE = (i) => `Tên chương ${i}`;
+const STARTS = [1.5, 3, 5, 7.5]; // đoạn 0 bắt đầu ở 1,5 giây (trước đó là tên chương)
+
+// Manifest giả: chương 0 và 2 có MP3; chương 1 có nhưng chữ đã đổi (hash cũ) = chưa sẵn sàng.
+async function readerManifest() {
+  const entry = async (n, hash) => ({ n, file: v.chapterFile(n), hash: hash ?? (await v.chapterHash(TITLE(n), READER_BOOK[n])), duration: 10, bytes: 100, starts: STARTS });
+  return { version: 1, slug: "me-muoi", title: "Mê Muội", voice: { id: "ngoc-huyen", name: "Ngọc Huyền" }, model: "m", sampleRate: 24000, bitrate: 48, chapterCount: 3, updated: "x", chapters: [await entry(0), await entry(1, "cu"), await entry(2)] };
+}
+
+// fetch giả cho js/vieneu-source.js: ghi lại các địa chỉ đã hỏi
+function fakeGiong(manifest, { voices = ["ngoc-huyen", "chua-xong"] } = {}) {
+  const asked = [];
+  const reply = (status, body) => ({ ok: status === 200, status, json: async () => body });
+  const fetchFn = async (url) => {
+    asked.push(url);
+    const q = new URL(url, "https://x/dang-doc/").searchParams;
+    if (!q.get("giong")) return reply(200, { ok: true, voices });
+    if (q.get("giong") === "ngoc-huyen" && q.get("tep") === "manifest.json") return reply(200, manifest.current);
+    return reply(404, { ok: false });
+  };
+  return { fetchFn, asked };
+}
+
+async function checkSource(errors) {
+  const m = { current: await readerManifest() };
+  m.current.chapters = m.current.chapters.filter((c) => c.n !== 2); // lúc mở sách chương 2 chưa làm xong
+  const giong = fakeGiong(m);
+  const clock = { t: 1000 };
+  const src = createVieneuSource("me-muoi", { fetchFn: giong.fetchFn, now: () => clock.t });
+  const voices = await src.load();
+  if (!same(voices, [{ id: "vieneu:ngoc-huyen", label: "VieNeu · Ngọc Huyền (đọc sẵn)" }])) errors.push(`VieNeu trang đọc: danh sách giọng sai: ${JSON.stringify(voices)}`);
+  const ch0 = await src.chapter("vieneu:ngoc-huyen", 0, TITLE(0), READER_BOOK[0]);
+  if (!ch0 || !ch0.url.includes("giong=ngoc-huyen&tep=ch001.mp3&v=") || !same(ch0.starts, STARTS)) errors.push(`VieNeu trang đọc: chương có MP3 phải sẵn sàng: ${JSON.stringify(ch0)}`);
+  if (await src.chapter("vieneu:ngoc-huyen", 1, TITLE(1), READER_BOOK[1])) errors.push("VieNeu trang đọc: chương có chữ đã đổi (hash khác) phải là chưa sẵn sàng");
+  const changed = READER_BOOK[0].map((p, i) => (i === 1 ? { ...p, text: p.text + " Thêm." } : p));
+  const src2 = createVieneuSource("me-muoi", { fetchFn: giong.fetchFn, now: () => clock.t });
+  await src2.load();
+  if (await src2.chapter("vieneu:ngoc-huyen", 0, TITLE(0), changed)) errors.push("VieNeu trang đọc: chữ trên trang khác lúc làm MP3 phải là chưa sẵn sàng");
+  const before = giong.asked.length;
+  if (await src.chapter("vieneu:ngoc-huyen", 2, TITLE(2), READER_BOOK[2])) errors.push("VieNeu trang đọc: chương chưa làm phải là chưa sẵn sàng");
+  if (giong.asked.length !== before) errors.push("VieNeu trang đọc: chưa tới 5 phút không được hỏi lại manifest");
+  m.current = await readerManifest(); // máy tính vừa làm xong chương 2
+  clock.t += 5 * 60_000;
+  if (!(await src.chapter("vieneu:ngoc-huyen", 2, TITLE(2), READER_BOOK[2]))) errors.push("VieNeu trang đọc: sau 5 phút phải hỏi lại manifest và thấy chương mới");
+  if (await src.chapter("vieneu:khong-co", 0, TITLE(0), READER_BOOK[0])) errors.push("VieNeu trang đọc: giọng không có phải trả null");
+  const off = createVieneuSource("me-muoi", { fetchFn: async () => { throw new Error("mất mạng"); } });
+  if (!same(await off.load(), [])) errors.push("VieNeu trang đọc: mất mạng / mở từ máy phải ra danh sách rỗng");
+}
+
+async function checkPlayer(errors) {
+  const expect = (name, got, want) => {
+    if (JSON.stringify(got) !== JSON.stringify(want)) errors.push(`Trình phát VieNeu, ${name}: ra ${JSON.stringify(got)}, cần ${JSON.stringify(want)}`);
+  };
+  const giong = fakeGiong({ current: await readerManifest() });
+  const source = createVieneuSource("me-muoi", { fetchFn: giong.fetchFn });
+  await source.load();
+  const audio = new FakeAudio();
+  const asked = []; // các khúc đã hỏi Azure/Google: [giọng, chữ]
+  let azure = 0; // ký tự Azure báo về để đếm lượt
+  const messages = [];
+  let player;
+  const host = {
+    chapterCount: () => READER_BOOK.length,
+    chapterTitle: TITLE,
+    paragraphs: async (i) => READER_BOOK[i],
+    showChapter: async (i) => {
+      await Promise.resolve();
+      player.chapterShown(i);
+    },
+  };
+  const fetchAudio = (text, voice) => (asked.push([voice, text]), Promise.resolve(`blob:thu/${asked.length}`));
+  player = createPlayer({
+    audio, host, fetchAudio, voice: "vieneu:ngoc-huyen", fallback: "vi-VN-HoaiMyNeural", vieneu: source,
+    events: { onPara() {}, onState() {}, onMessage: (t) => messages.push(t), onAzureChars: (n) => (azure += n) },
+  });
+  const file = () => (/tep=(ch\d+\.mp3)/.exec(audio.src) ?? [])[1] ?? (audio.src.startsWith("blob:thu/") ? "azure" : "im lặng");
+  const tick = async (t) => {
+    audio.currentTime = t;
+    audio.dispatchEvent(new Event("timeupdate"));
+    await settle();
+  };
+
+  player.playFrom(0);
+  await settle();
+  expect("phát MP3 chương 1", [file(), audio.paused, player.state().playing, asked.length], ["ch001.mp3", false, true, 0]);
+  expect("tên chương trước đoạn 0", player.state().para, 0);
+  await tick(5.2);
+  expect("đoạn theo giây thật", player.state().para, 2);
+  const srcCount = audio.srcs.length;
+  player.playFrom(3);
+  await settle();
+  expect("bấm đoạn = tua (không tải lại file)", [audio.srcs.length, audio.currentTime, player.state().para, audio.paused], [srcCount, 7.5, 3, false]);
+  expect("thanh tiến độ thật", player.clock(), { duration: 10, position: 7.5 });
+  expect("kéo thanh màn hình khóa", [player.seekTo(3.2), player.state().para], [true, 1]);
+  player.setRate(1.5);
+  expect("tốc độ", audio.playbackRate, 1.5);
+  player.skip(-15);
+  expect("lùi 15 giây trong chương", audio.currentTime, 0);
+  expect("không đếm lượt Azure khi nghe MP3", [asked.length, azure], [0, 0]);
+
+  // Hết chương 1 -> chương 2 chưa có MP3 (hash cũ): đọc bằng HoàiMy + dòng nhắc
+  audio.finish();
+  await settle();
+  expect("chương chưa có MP3 -> giọng dự phòng", [player.state().chapter, file(), asked[0]?.[0], asked[0]?.[1].split("\n")[0]], [1, "azure", "vi-VN-HoaiMyNeural", "Tên chương 1"]);
+  expect("dòng nhắc", messages.at(-1), "Chương này chưa có giọng VieNeu, đang đọc bằng HoàiMy.");
+  expect("giọng đã chọn vẫn là VieNeu", player.state().voice, "vieneu:ngoc-huyen");
+  if (azure === 0) errors.push("Trình phát VieNeu: chương đọc bằng HoàiMy vẫn phải đếm lượt Azure");
+  for (let n = 0; n < 10 && file() === "azure"; n++) {
+    audio.finish();
+    await settle();
+  }
+  expect("tới chương có MP3 -> quay lại MP3", [player.state().chapter, file(), audio.paused, messages.at(-1)], [2, "ch003.mp3", false, ""]);
+  expect("không đọc trước chương có MP3 bằng Azure", asked.filter(([, t]) => t.startsWith("Tên chương 2")).length, 0);
+
+  // Nhớ chỗ nghe: giọng "vieneu:..." được nhận (trình duyệt + máy chủ dùng chung cleanPosition)
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, val) => store.set(k, String(val)), removeItem: (k) => store.delete(k) };
+  const posts = [];
+  const fetchFn = async (url, opts) => (opts?.method === "POST" && posts.push(JSON.parse(opts.body)), { ok: true, json: async () => ({ ok: true }) });
+  const sync = createPositionSync("me-muoi", { fetchFn, storage, now: () => 5000 });
+  await tick(5.2);
+  sync.note(player.state(), true);
+  expect("chỗ nghe lưu trong máy", sync.local(), { chapter: 2, para: 2, voice: "vieneu:ngoc-huyen", rate: 1.5, at: 5000 });
+  expect("chỗ nghe gửi lên máy chủ", [posts.length, posts[0]?.voice], [1, "vieneu:ngoc-huyen"]);
+  if (!cleanPosition({ chapter: 2, para: 2, voice: "vieneu:ngoc-huyen", at: 5000 }, 9000)) errors.push("Chỗ nghe: phải nhận giọng vieneu:<giọng>");
+  if (cleanPosition({ chapter: 2, para: 2, voice: "vieneu:../x", at: 5000 }, 9000)) errors.push("Chỗ nghe: phải chê giọng vieneu lạ");
+  if (!isVieneuVoice("vieneu:ngoc-huyen") || isVieneuVoice("vi-VN-HoaiMyNeural")) errors.push("isVieneuVoice sai");
+
+  // Đổi sang giọng thường rồi quay lại VieNeu: giọng thường đó thành giọng dự phòng
+  player.setVoice("vi-VN-NamMinhNeural");
+  await settle();
+  expect("giọng thường đọc cả chương có MP3", [file(), asked.at(-1)[0]], ["azure", "vi-VN-NamMinhNeural"]);
+  player.setVoice("vieneu:ngoc-huyen");
+  await settle();
+  expect("quay lại VieNeu", file(), "ch003.mp3");
+  const n = asked.length;
+  player.goTo(1, 0, true);
+  await settle();
+  expect("dự phòng = giọng thường chọn gần nhất", [asked[n]?.[0], messages.at(-1)], ["vi-VN-NamMinhNeural", "Chương này chưa có giọng VieNeu, đang đọc bằng NamMinh."]);
+  player.pause();
+  await settle();
+  // Dừng rồi đặt sẵn chỗ ở chương có MP3: bấm phát -> MP3 từ đúng giây
+  player.goTo(0, 2, false);
+  await settle();
+  player.toggle();
+  await settle();
+  expect("phát từ chỗ đặt sẵn", [file(), audio.currentTime], ["ch001.mp3", 5]);
+}
+
+// Màn hình khóa khi đang phát MP3: thanh dùng giây thật, kéo thanh = tua đúng giây
+function checkMediaClock(errors) {
+  const positions = [];
+  const handlers = {};
+  const ms = { setActionHandler: (name, fn) => (handlers[name] = fn), setPositionState: (p) => positions.push(p) };
+  const saved = { nav: Object.getOwnPropertyDescriptor(globalThis, "navigator"), loc: globalThis.location, meta: globalThis.MediaMetadata };
+  Object.defineProperty(globalThis, "navigator", { value: { mediaSession: ms }, configurable: true });
+  globalThis.location = { href: "https://x/dang-doc/doc.html" };
+  globalThis.MediaMetadata = class {};
+  try {
+    const calls = [];
+    const player = { state: () => ({ chapter: 0, playing: true, rate: 1 }), clock: () => ({ duration: 300, position: 42 }), seekTo: (t) => (calls.push(`seek ${t}`), true), playFrom: (i) => calls.push(`from ${i}`), cue: () => {} };
+    const media = setupMediaSession({ info: { slug: "thu", title: "T" }, host: { chapterCount: () => 1, chapterTitle: () => "C" }, player, paras: () => [{ text: "abc" }] });
+    media.position(0, 1.2);
+    handlers.seekto({ seekTime: 120 });
+    if (!same(positions.at(-1), { duration: 300, position: 42, playbackRate: 1.2 })) errors.push(`Màn hình khóa VieNeu: thanh phải dùng giây thật: ${JSON.stringify(positions.at(-1))}`);
+    if (!same(calls, ["seek 120"])) errors.push(`Màn hình khóa VieNeu: kéo thanh phải tua đúng giây: ${calls}`);
+  } finally {
+    if (saved.nav) Object.defineProperty(globalThis, "navigator", saved.nav);
+    globalThis.location = saved.loc;
+    globalThis.MediaMetadata = saved.meta;
+  }
 }
 
 // Các file chạy trên máy tính có mặt, nút bấm một lần trỏ đúng chỗ
@@ -161,5 +360,12 @@ export async function checkVieneu() {
   checkMaths(errors, plan);
   await checkServer(errors);
   checkFiles(errors);
+  try {
+    await checkSource(errors);
+    await checkPlayer(errors);
+    checkMediaClock(errors);
+  } catch (e) {
+    errors.push(`Kiểm tra VieNeu trên trang đọc bị lỗi: ${e.stack}`);
+  }
   return errors;
 }

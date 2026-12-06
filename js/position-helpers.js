@@ -2,7 +2,7 @@
 // dùng chung cho trình duyệt (js/listen-position.js), máy chủ (functions/api/position.js)
 // và tools/check_position.js.
 // Một chỗ nghe = { chapter, para, voice?, rate?, at } (chương và đoạn đếm từ 0, at = lúc lưu, mili giây).
-import { findVoice, isSpeed } from "./voice-helpers.js";
+import { findVoice, isVieneuVoice, isSpeed } from "./voice-helpers.js";
 
 export const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const MAX_CHAPTER = 9999;
@@ -18,7 +18,7 @@ export function cleanPosition(raw, now = Date.now()) {
   const { chapter, para, voice, rate, at } = raw;
   if (!isIndex(chapter, MAX_CHAPTER) || !isIndex(para, MAX_PARA)) return null;
   if (!Number.isInteger(at) || at <= 0 || at > now + FUTURE_SLACK_MS) return null;
-  if (voice != null && !findVoice(voice)) return null;
+  if (voice != null && !findVoice(voice) && !isVieneuVoice(voice)) return null; // giọng VieNeu: "vieneu:<giọng>"
   if (rate != null && !isSpeed(rate)) return null;
   const pos = { chapter, para };
   if (voice != null) pos.voice = voice;
