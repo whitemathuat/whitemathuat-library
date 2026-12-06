@@ -19,12 +19,12 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 - **Google voices (DECISIONS 35, 37)**: 7 voices on `dev` (Chirp 3 HD Aoede, Callirrhoe, Leda, Vindemiatrix, Charon + WaveNet A, B). Secret `GOOGLE_TTS_KEY` is on Cloudflare Production AND Preview (checked 2026-12-06), dev preview redeployed. Not yet heard by the user; 1 USD budget alert = user's job on Google Cloud. Since DECISIONS 38 a Google voice prefetches only 1 chunk, ~30 s before the current one ends (trying a voice now costs ~120–400 chars, not ~1,000).
 
 ## VieNeu-TTS (free Vietnamese voice, pre-made MP3s): ALL 4 STEPS DONE on `dev` (DECISIONS 39–42)
-- Made on this PC (`C:\Users\Admin\Tools\vieneu`, `tools/vieneu/README.md`), default voice Ngọc Huyền, int8 ≈ 7 h of PC time per 10-hour book, ~22 MB per hour of listening. Stored in R2 `<branch>/giong/<slug>/<voice>/`, played by the reader (top of the voice menu: "Ngọc Huyền · VieNeu (đọc sẵn)"). Chapters without MP3 are read by the last normal voice (default HoàiMy) with a small note.
-- On R2 now: `dev/giong/me-muoi/ngoc-huyen/` = me-muoi "Giới thiệu" + "Chương 1" only.
-- **Make the whole book**: double-click `tools\vieneu\doc-ca-cuon.cmd` (≈ 5 h for me-muoi, runs minimized, can be stopped and started again, uploads each chapter as it finishes).
+- Made on this PC (`C:\Users\Admin\Tools\vieneu`, `tools/vieneu/README.md`), voices Ngọc Linh / Đoan Trang / Mai Anh (DECISIONS 45, Ngọc Huyền dropped; samples = files 9–11 in `C:\Users\Admin\Music\vieneu-nghe-thu`), int8 ≈ 7 h of PC time per 10-hour book per voice, ~22 MB per hour of listening. Stored in R2 `<branch>/giong/<slug>/<voice>/`, played by the reader (top of the voice menu: "<name> · VieNeu (đọc sẵn)"). Chapters without MP3 are read by the last normal voice (default HoàiMy) with a small note.
+- On R2 now: `dev/giong/me-muoi/ngoc-huyen/` = me-muoi "Giới thiệu" + "Chương 1" only (old voice; delete with "Xóa giọng đọc" when no longer needed). On this PC only: me-muoi "Giới thiệu" in Đoan Trang (test of the % line), uploaded with the next Đoan Trang run.
+- **Make the whole book**: double-click `tools\vieneu\doc-ca-cuon.cmd`, type the book, pick voice 1–3 (≈ 5 h for me-muoi, runs minimized, shows chapter % + book % + time left, can be stopped and started again, uploads each chapter as it finishes).
 - Checked by machine (fake R2 / fake `<audio>`) + headless Edge desktop and 375 px with a stub server. NOT yet tried on Cloudflare (real R2 + login) or a real phone.
 - **User tries on the dev preview** (after this push, wait 1–2 min): https://dev.whitemathuat-library.pages.dev/dang-doc/doc.html?sach=me-muoi&chuong=2
-  1. Voice menu → "Ngọc Huyền · VieNeu (đọc sẵn)" → tap a paragraph (jumps there) → listen into "Chương 1" → "Chương 2" switches to HoàiMy with the note.
+  1. Voice menu → "Ngọc Huyền · VieNeu (đọc sẵn)" (old test voice) → tap a paragraph (jumps there) → listen into "Chương 1" → "Chương 2" switches to HoàiMy with the note.
   2. Cài đặt (gear) → "Dung lượng": "Kho R2 · tổng" x / 10 GB, "Sách EPUB", "Giọng đọc VieNeu" (≈ 4 MB now).
   3. Optional (deletes the 2 test chapters for real; to get them back run `doc-ca-cuon.cmd`): reader left column, bottom → "Xóa giọng đọc" → read the box → confirm → the VieNeu voice leaves the menu. "Xóa khỏi kệ" now also deletes a book's audio (the box says so).
 

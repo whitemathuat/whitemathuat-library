@@ -33,13 +33,20 @@ WRANGLER = Path(r"C:\Users\Admin\Downloads\white_translator\node_modules\.bin\wr
 BUCKET = "doc-gay-epub"  # kho R2 (gắn vào trang với tên SACH_EPUB)
 OUT_RATE = 24000  # MP3 mono 24 kHz, 48 kbps: giống tools/vieneu/plan.js
 KBPS = 48
+# 3 giọng nữ Bắc người dùng chọn sau khi nghe thử (DECISIONS 45). Giọng đầu = mặc định.
+VOICES = ["Ngọc Linh", "Đoan Trang", "Mai Anh"]
 
 
 LOG = None  # file nhật ký trong thư mục của sách (đặt trong main)
+PROGRESS_ON = False  # đang có dòng % tự cập nhật trên màn hình?
 
 
 def say(text):
     """In ra màn hình và ghi thêm vào nhật ký (để xem lại sau một đêm chạy)."""
+    global PROGRESS_ON
+    if PROGRESS_ON:  # xuống dòng để không viết đè lên dòng %
+        print(flush=True)
+        PROGRESS_ON = False
     print(text, flush=True)
     if LOG:
         with open(LOG, "a", encoding="utf-8") as f:
@@ -136,17 +143,47 @@ class Mp3Writer:
         tmp.replace(path)  # đổi tên sau khi ghi xong: không bao giờ có MP3 dở
 
 
-def make_chapter(tts, voice, ch, folder):
-    """Đọc một chương thành MP3. Ghi chNNN.mp3 rồi chNNN.json (json có = chương đã xong)."""
+def show_progress(text):
+    """Dòng % tự cập nhật (viết đè lên chính nó), chỉ trên màn hình, không ghi nhật ký."""
+    global PROGRESS_ON
+    print("\r" + text.ljust(78), end="", flush=True)
+    PROGRESS_ON = True
+
+
+def time_left(seconds):
+    """'còn khoảng 6.8 giờ', dưới 1 giờ thì '12 phút'."""
+    if seconds >= 3600:
+        return f"còn khoảng {seconds / 3600:.1f} giờ"
+    return f"còn khoảng {max(1, round(seconds / 60))} phút"
+
+
+def progress_text(ch_label, ch_done, ch_total, book_done, book_total, seconds_used):
+    """'Chương 5/90: 42% · cả cuốn: 4% · còn khoảng 6.8 giờ' (đếm theo số ký tự đã đọc)."""
+    ch_pct = int(100 * ch_done / max(ch_total, 1))
+    book_pct = int(100 * book_done / max(book_total, 1))
+    text = f"{ch_label}: {ch_pct}% · cả cuốn: {book_pct}%"
+    if book_done > 0 and seconds_used > 30:  # đủ lâu để đoán thời gian còn lại
+        left = seconds_used / book_done * (book_total - book_done)
+        text += " · " + time_left(left)
+    return text
+
+
+def make_chapter(tts, voice, ch, folder, on_progress=None):
+    """Đọc một chương thành MP3. Ghi chNNN.mp3 rồi chNNN.json (json có = chương đã xong).
+    on_progress(số ký tự đã đọc trong chương) được gọi sau mỗi đoạn."""
     mp3 = Mp3Writer(tts.sample_rate)
     spoken = []
     items = ch["items"]
+    read_chars = 0
     for k, item in enumerate(items):
         spoken.append({"i": item["i"], "start": round(mp3.seconds, 3)})
         try:
             mp3.add(tts.infer(item["text"], voice=voice))
         except Exception as e:  # câu lạ làm máy lỗi: bỏ câu đó (im), làm tiếp
             say(f"  ! Đoạn {item['i']} không đọc được ({e.__class__.__name__}: {e}); để im.")
+        read_chars += len(item["text"])
+        if on_progress:
+            on_progress(read_chars)
         if k < len(items) - 1:
             mp3.silence(item["pause"])
     path = folder / ch["file"]
@@ -159,7 +196,7 @@ def make_chapter(tts, voice, ch, folder):
 def main():
     ap = argparse.ArgumentParser(description="Làm sách nói VieNeu cho một cuốn trên kệ Đang đọc")
     ap.add_argument("book", help="tên thư mục sách trên kệ (vd me-muoi) hoặc đường dẫn file .epub")
-    ap.add_argument("--voice", default="Ngọc Huyền", help="tên giọng VieNeu (mặc định Ngọc Huyền)")
+    ap.add_argument("--voice", default=VOICES[0], choices=VOICES, help=f"tên giọng VieNeu (mặc định {VOICES[0]})")
     ap.add_argument("--chapters", default="", help="chương cần làm, đếm từ 1 như trang đọc, vd 1-3,7 (mặc định cả cuốn)")
     ap.add_argument("--fp32", action="store_true", help="dùng bản fp32 (chậm hơn ~1,5 lần) thay cho int8")
     ap.add_argument("--branch", choices=["main", "dev"], help="ngăn R2 (mặc định: ngăn có file EPUB, thử main trước)")
@@ -255,14 +292,20 @@ def main():
     t_start = time.time()
     for ch in todo:
         n_chars = sum(len(it["text"]) for it in ch["items"])
+        label = f"Chương {ch['n'] + 1}/{len(plan['chapters'])}"
+        show_progress(progress_text(label, 0, n_chars, done_chars, chars, time.time() - t_start))
+
+        def on_progress(read, label=label, n_chars=n_chars, before=done_chars):
+            show_progress(progress_text(label, read, n_chars, before + read, chars, time.time() - t_start))
+
         t1 = time.time()
-        res = make_chapter(tts, voice, ch, vfolder)
+        res = make_chapter(tts, voice, ch, vfolder, on_progress)
         work = time.time() - t1
         done_chars += n_chars
         left = (time.time() - t_start) / done_chars * (chars - done_chars)
         say(f"Chương {ch['n'] + 1}/{len(plan['chapters'])} \"{ch['title']}\": {res['duration'] / 60:.1f} phút âm thanh, "
             f"{res['bytes'] / 1e6:.1f} MB, máy chạy {work / 60:.1f} phút (x{res['duration'] / max(work, 0.01):.2f}); "
-            f"còn khoảng {left / 3600:.1f} giờ")
+            + time_left(left))
         sync()
     say("Xong.")
 
