@@ -10,7 +10,7 @@ import path from "node:path";
 import { ROOT_DIR, readText, listDirs } from "./utils.js";
 import { makeEpub, makeZip } from "./make_test_epub.js";
 import { readShelf, SHELF_DIR } from "./build_dang_doc.js";
-import { openEpub, resolvePath, guessLang } from "../js/epub-book.js";
+import { openEpub, resolvePath, guessLang, untitledName } from "../js/epub-book.js";
 import { htmlToParagraphs, decodeEntities } from "../js/epub-text.js";
 import * as helpers from "../js/dang-doc-helpers.js";
 import { handleUpload, MAX_EPUB_BYTES, EPUB_TYPE } from "../functions/api/upload-epub.js";
@@ -62,6 +62,20 @@ async function checkEpubReading(errors) {
     ]);
     expect(`${kind} chương 2`, (await book.readChapter(1)).map((p) => p.text), ["Bến đò", "Đoạn một.", "Đoạn Đối."]);
     expect(`${kind} chương 3 (tiếng Trung)`, (await book.readChapter(2)).map((p) => p.text), ["你好，世界。", "第二段。"]);
+  }
+
+  // Trang không có trong mục lục: tên dễ hiểu, không phải "Phần n" (sách Kẻ Song Trùng)
+  const P = (text, heading = false) => ({ text, heading });
+  expect("trang ngoài mục lục: có tiêu đề", untitledName([P("Mục Lục", true), P("1")], ""), "Mục Lục");
+  expect("trang ngoài mục lục: bìa không chữ", untitledName([], ""), "Bìa sách");
+  expect("trang ngoài mục lục: trước chương đầu", untitledName([P("Tác giả: Stephen King")], ""), "Trang đầu");
+  expect("trang ngoài mục lục: sau một chương", untitledName([P("Thương tặng Rand")], "TÁC GIẢ"), "TÁC GIẢ (tiếp)");
+  expect("trang ngoài mục lục: tiêu đề quá dài thì bỏ", untitledName([P("x".repeat(61), true)], "Chương 3"), "Chương 3 (tiếp)");
+  for (const epub2 of [false, true]) {
+    // EPUB thật: trang bìa + trang đề tặng không có trong mục lục (inToc: false)
+    const chapters = [{ title: "Bìa", body: "<div></div>", inToc: false }, CHAPTERS[0], { title: "Đề tặng", body: "<p>Thương tặng mẹ.</p>", inToc: false }];
+    const book = await openEpub(new Uint8Array(makeEpub({ title: "A", author: "B", chapters, epub2 })));
+    expect(`${epub2 ? "EPUB 2" : "EPUB 3"} có trang ngoài mục lục: tên chương`, book.chapters.map((c) => c.title), ["Bìa sách", "Ngõ nhỏ", "Ngõ nhỏ (tiếp)"]);
   }
 
   // File không phải EPUB

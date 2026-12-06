@@ -51,6 +51,7 @@ const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 // Một cuốn EPUB. chapters = [{ title, body (HTML trong <body>) }]; cover = Buffer ảnh (không bắt buộc).
 // epub2 = true: kiểu cũ (mục lục toc.ncx, bìa ghi bằng <meta name="cover">, file đặt trong thư mục con).
+// chapters: [{ title, body, inToc? }] — inToc: false = chương không có trong mục lục (như trang bìa, lời đề tặng).
 export function makeEpub({ title, author, language = "vi", chapters, cover = null, coverType = "image/png", epub2 = false }) {
   const dir = epub2 ? "OEBPS/" : "";
   const textDir = epub2 ? "Text/" : "";
@@ -73,11 +74,11 @@ export function makeEpub({ title, author, language = "vi", chapters, cover = nul
   }
   if (epub2) {
     items.push('<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>');
-    const points = chapters.map((c, i) => `<navPoint id="n${i + 1}" playOrder="${i + 1}"><navLabel><text>${esc(c.title)}</text></navLabel><content src="${textDir}chuong%20${i + 1}.xhtml#top"/></navPoint>`).join("");
+    const points = chapters.map((c, i) => c.inToc === false ? "" : `<navPoint id="n${i + 1}" playOrder="${i + 1}"><navLabel><text>${esc(c.title)}</text></navLabel><content src="${textDir}chuong%20${i + 1}.xhtml#top"/></navPoint>`).join("");
     files.push({ name: `${dir}toc.ncx`, data: `<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap>${points}</navMap></ncx>` });
   } else {
     items.push('<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>');
-    const links = chapters.map((c, i) => `<li><a href="chuong%20${i + 1}.xhtml">${esc(c.title)}</a></li>`).join("");
+    const links = chapters.map((c, i) => c.inToc === false ? "" : `<li><a href="chuong%20${i + 1}.xhtml">${esc(c.title)}</a></li>`).join("");
     files.push({ name: "nav.xhtml", data: `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>${links}</ol></nav></body></html>` });
   }
   const coverMeta = epub2 && cover ? '<meta name="cover" content="anh-bia"/>' : "";
