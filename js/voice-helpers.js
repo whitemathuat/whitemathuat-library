@@ -17,6 +17,9 @@ export const VOICES = [
   { id: "en-US-EmmaMultilingualNeural", provider: "azure", lang: "vi", gender: "f", speak: "vi-VN", label: "Emma · nữ (giọng Tây)" },
   { id: "en-US-EvelynMultilingualNeural", provider: "azure", lang: "vi", gender: "f", speak: "vi-VN", label: "Evelyn · nữ (giọng Tây)" },
   { id: "vi-VN-Chirp3-HD-Aoede", provider: "google", kind: "chirp", lang: "vi", gender: "f", label: "Aoede · nữ (Google)" },
+  { id: "vi-VN-Chirp3-HD-Callirrhoe", provider: "google", kind: "chirp", lang: "vi", gender: "f", label: "Callirrhoe · nữ (Google)" },
+  { id: "vi-VN-Chirp3-HD-Leda", provider: "google", kind: "chirp", lang: "vi", gender: "f", label: "Leda · nữ (Google)" },
+  { id: "vi-VN-Chirp3-HD-Vindemiatrix", provider: "google", kind: "chirp", lang: "vi", gender: "f", label: "Vindemiatrix · nữ (Google)" },
   { id: "vi-VN-Chirp3-HD-Charon", provider: "google", kind: "chirp", lang: "vi", gender: "m", label: "Charon · nam (Google)" },
   { id: "vi-VN-Wavenet-A", provider: "google", kind: "wavenet", lang: "vi", gender: "f", label: "WaveNet A · nữ (Google)" },
   { id: "vi-VN-Wavenet-B", provider: "google", kind: "wavenet", lang: "vi", gender: "m", label: "WaveNet B · nam (Google)" },
@@ -36,10 +39,14 @@ export const findVoice = (id) => VOICES.find((v) => v.id === id) ?? null;
 
 // Giọng Google dự phòng cho một giọng Azure (cùng ngôn ngữ, cùng giới; Chirp 3 HD trước, rồi WaveNet).
 // Chỉ sách tiếng Việt có giọng Google; giọng khác (hoặc chính giọng Google) -> danh sách rỗng.
+// Mỗi loại chỉ lấy giọng đầu tiên: các giọng cùng loại chung một phần miễn phí, hết là hết cả loại.
 export function backupVoices(id) {
   const v = findVoice(id);
   if (!v || v.provider !== "azure") return [];
-  return VOICES.filter((g) => g.provider === "google" && g.lang === v.lang && g.gender === v.gender).map((g) => g.id);
+  const kinds = new Set();
+  return VOICES.filter((g) => g.provider === "google" && g.lang === v.lang && g.gender === v.gender)
+    .filter((g) => !kinds.has(g.kind) && kinds.add(g.kind))
+    .map((g) => g.id);
 }
 
 // Tốc độ nghe (đổi bằng audio.playbackRate trên máy, không phải hỏi lại Azure).

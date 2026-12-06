@@ -30,7 +30,8 @@ function checkHelpers(errors) {
   // Giọng
   expect("giọng tiếng Việt", v.voicesFor("vi").map((x) => x.id),
     ["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural", "en-US-EmmaMultilingualNeural", "en-US-EvelynMultilingualNeural",
-      "vi-VN-Chirp3-HD-Aoede", "vi-VN-Chirp3-HD-Charon", "vi-VN-Wavenet-A", "vi-VN-Wavenet-B"]);
+      "vi-VN-Chirp3-HD-Aoede", "vi-VN-Chirp3-HD-Callirrhoe", "vi-VN-Chirp3-HD-Leda",
+      "vi-VN-Chirp3-HD-Vindemiatrix", "vi-VN-Chirp3-HD-Charon", "vi-VN-Wavenet-A", "vi-VN-Wavenet-B"]);
   expect("giọng tiếng Anh", v.voicesFor("en").length, 2);
   expect("giọng tiếng Trung", v.voicesFor("zh").length, 2);
   expect("ngôn ngữ lạ -> tiếng Việt", v.voicesFor("fr")[0].id, "vi-VN-HoaiMyNeural");
