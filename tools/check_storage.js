@@ -6,9 +6,12 @@ import path from "node:path";
 import { ROOT_DIR, readText } from "./utils.js";
 import { fakeR2 } from "./check_dang_doc.js";
 import * as h from "../js/storage-helpers.js";
+import { AZURE_FREE, azureMonth } from "../js/azure-usage.js";
+import { googleUsageKey } from "../js/usage-helpers.js";
 import { handleStorage } from "../functions/api/storage.js";
 
 const DEV = "https://dev.whitemathuat-library.pages.dev/api/storage";
+const NOW = Date.UTC(2026, 11, 6, 12); // 12:00 UTC 6/12/2026
 
 // GitHub giả: cỡ kho (KB) + cây file của nhánh
 function fakeGithub() {
@@ -30,9 +33,10 @@ function fakeGithub() {
   return { calls, fetchFn };
 }
 
-// Kho KV giả: chỉ cần list theo tiền tố
-const fakeKv = (keys) => ({
-  list: async ({ prefix }) => ({ keys: keys.filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
+// Kho KV giả: list theo tiền tố + đọc từng dòng (values = { khóa: chuỗi })
+const fakeKv = (values) => ({
+  list: async ({ prefix }) => ({ keys: Object.keys(values).filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
+  get: async (key) => values[key] ?? null,
 });
 
 export async function checkStorage() {
@@ -58,31 +62,50 @@ export async function checkStorage() {
 
   // Máy chủ: đủ ba kho
   const r2 = fakeR2({ "dev/a.epub": new Uint8Array(1000), "main/b.epub": new Uint8Array(3000) });
-  const env = { GITHUB_TOKEN: "t", SACH_EPUB: r2, VI_TRI: fakeKv(["pos:a", "pos:b", "khac"]) };
+  const env = { GITHUB_TOKEN: "t", SACH_EPUB: r2, VI_TRI: fakeKv({
+    // Hai cuốn đếm Azure tháng này, một dòng tháng trước (không tính), một dòng kiểu cũ chưa có azure
+    "pos:a": JSON.stringify({ chapter: 1, para: 2, at: 1, azure: { month: "2026-12", chars: 30000, last: "abc123" } }),
+    "pos:b": JSON.stringify({ chapter: 0, para: 0, at: 1, azure: { month: "2026-12", chars: 12345, last: "def456" } }),
+    "pos:c": JSON.stringify({ chapter: 0, para: 0, at: 1, azure: { month: "2026-11", chars: 99999, last: "old111" } }),
+    "pos:d": JSON.stringify({ chapter: 3, para: 4, at: 1 }),
+    [googleUsageKey(NOW)]: JSON.stringify({ chirp: 1200, wavenet: 0, at: 1 }),
+    khac: "x",
+  }) };
   const gh = fakeGithub();
-  const res = await handleStorage(new Request(DEV), env, gh.fetchFn);
+  const res = await handleStorage(new Request(DEV), env, gh.fetchFn, NOW);
   const data = await res.json();
   expect("máy chủ trả được", res.status, 200);
   expect("R2: cộng cả hai nhánh, đếm sách nhánh đang xem", data.r2, { bytes: 4000, count: 2, books: 1 });
   expect("GitHub: cỡ kho, số file, file nặng nhất", data.github, { bytes: 2048 * 1024, files: 2, biggest: { path: "dang-doc/me-muoi/book.epub", bytes: 934565 } });
   expect("GitHub: hỏi cây của nhánh dev", gh.calls.includes("/git/trees/dev?recursive=1"), true);
-  expect("KV: chỉ đếm chỗ nghe", data.kv, { positions: 2 });
+  expect("KV: chỉ đếm chỗ nghe", data.kv, { positions: 4 });
+  expect("Azure: cộng các cuốn của tháng này", data.azure, { month: azureMonth(NOW), used: 42345 });
+  expect("Google: đọc sổ đếm tháng này", data.google.kinds.map((k) => k.used), [1200, 0]);
 
   // Chưa gắn kho: từng phần báo lỗi riêng, trang vẫn chạy
-  const bare = await (await handleStorage(new Request(DEV), {}, gh.fetchFn)).json();
+  const bare = await (await handleStorage(new Request(DEV), {}, gh.fetchFn, NOW)).json();
   expect("chưa gắn gì: vẫn ok", bare.ok, true);
   expect("chưa gắn R2: có lời giải thích", typeof bare.r2.error, "string");
   expect("chưa có chìa khóa GitHub: có lời giải thích", typeof bare.github.error, "string");
   expect("chưa gắn KV: có lời giải thích", typeof bare.kv.error, "string");
+  expect("chưa gắn KV: Azure cũng báo lỗi", typeof bare.azure.error, "string");
+  expect("chưa gắn KV: Google cũng báo lỗi", typeof bare.google.error, "string");
   expect("cách gọi POST bị chặn", (await handleStorage(new Request(DEV, { method: "POST" }), env, gh.fetchFn)).status, 405);
 
   // Các dòng ở trang Cài đặt
   const rows = h.storageRows(data);
-  expect("5 dòng", rows.map((r) => r.title), ["Sách EPUB · kho R2", "Kho GitHub", "Website · Cloudflare", "Nhớ chỗ nghe · KV", "Giọng đọc · Azure"]);
+  expect("7 dòng", rows.map((r) => r.title), ["Sách EPUB · kho R2", "Kho GitHub", "Website · Cloudflare", "Nhớ chỗ nghe · KV", "Giọng đọc · Azure", "Giọng Google · Chirp 3 HD", "Giọng Google · WaveNet"]);
   expect("dòng R2", rows[0].value, "4 KB / 10 GB");
   expect("dòng R2 có số cuốn", rows[0].hint.startsWith("1 cuốn trên kệ"), true);
   expect("dòng website", rows[2].value, "2 / 20.000 file");
   expect("dòng KV không có thanh", rows[3].meter, null);
+  expect("dòng Azure", rows[4].value, "khoảng 42.345 / 500.000 ký tự");
+  expect("dòng Azure có thanh", rows[4].meter?.percent, 8);
+  expect("dòng Azure ghi tháng", rows[4].hint.includes("tháng 12/2026"), true);
+  expect("dòng Google Chirp", rows[5].value, "1.200 / 1.000.000 ký tự");
+  expect("dòng Google nói dừng ở 90%", rows[5].hint.includes("900.000"), true);
+  expect("mức miễn phí Azure ở hai file bằng nhau", rows[4].value.endsWith(`${h.formatCount(AZURE_FREE)} ký tự`), true);
+  expect("chưa gắn KV: một dòng Google báo lỗi", h.storageRows(bare).map((r) => r.title).slice(4), ["Giọng đọc · Azure", "Giọng Google"]);
   const bareRows = h.storageRows(bare);
   expect("dòng lỗi hiện lời giải thích", bareRows[0].hint, bare.r2.error);
   expect("dòng lỗi không có thanh", bareRows[0].meter, null);

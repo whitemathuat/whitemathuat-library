@@ -23,7 +23,7 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 1. User tries DECISIONS 29 on the dev preview, on the shelf book: select words → Tô / Ghi chú → "Thêm vào thư viện" (check prefilled add page, save, wait 1–2 min, book page Annotation shows "đoạn N") → tô one more → "Cập nhật thư viện (1 mới)" → "Drop" (prefilled) → "Xóa khỏi kệ" (read the confirm) → upload the same EPUB again (same folder name): old highlights come back.
 2. User tries on the dev preview: "+ Thêm" → Truyện without a Kindle file (type title + author, cover) → library card "chưa có highlight", book page; edit it; add a Phim; set a truyện to Drop and back; delete a test book.
 3. Real phones (not testable by machine): listening with the screen locked on Android Chrome + iPhone Safari, lock-screen buttons, "Nghe tiếp" across devices. Known limits: iPhone usually no chapter buttons on the lock screen, may stop if Safari is closed; Android battery saver; seek bar is an estimate.
-4. "Đang đọc" Step D: part 1 DONE (Google voices + automatic backup + exact Google count, stop at 90%, DECISIONS 35). User: Google Cloud setup (see above), then try the 4 Google voices on the dev preview. Part 2 next: Azure usage counting + usage table on Cài đặt (use `readGoogleUsage` from `js/usage-helpers.js`).
+4. "Đang đọc" Step D DONE on `dev`: part 1 Google voices + backup (35), part 2 Azure usage estimate + Azure/Google rows on Cài đặt "Dung lượng" + small 80% note in the player (36). User: Google Cloud setup (see above), then try the 4 Google voices; listen a few minutes with an Azure voice, pause, open Cài đặt and see "Giọng đọc · Azure" go up. Not seen in a real browser yet (Cài đặt rows, the player note).
 5. `/len-mang` when the user wants.
 
 ## Things to remember

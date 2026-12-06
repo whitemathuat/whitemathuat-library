@@ -3,10 +3,14 @@
 //     r2:     { bytes, count, books }   kho EPUB (cả hai nhánh); books = số cuốn của nhánh đang xem
 //     github: { bytes, files, biggest: { path, bytes } }   bytes = cả kho, TÍNH CẢ bản cũ đã xóa
 //     kv:     { positions }             số cuốn đang được nhớ chỗ nghe
+//     azure:  { month, used }           ƯỚC TÍNH ký tự giọng Azure tháng này (giờ UTC), cộng từ các dòng pos:*
+//     google: readGoogleUsage(...)      ký tự giọng Google tháng này (giờ California), đếm chính xác
 // Một phần lỗi (chưa gắn kho...) không làm hỏng các phần khác.
 
 import { UserError, json, branchForHost, github } from "./save-book.js";
 import { epubBucket, bucketUsage } from "./epub-store.js";
+import { azureMonthTotal } from "./position.js";
+import { readGoogleUsage, googleUsageKey } from "../../js/usage-helpers.js";
 
 // Chạy một phần; lỗi -> { error } thay vì làm hỏng cả trang.
 async function part(fn) {
@@ -46,28 +50,33 @@ async function githubPart(env, branch, fetchFn) {
   };
 }
 
-async function kvPart(env) {
+// Kho KV: số cuốn đang được nhớ chỗ nghe + ước tính ký tự Azure tháng này (cùng các dòng pos:*,
+// đọc chung một lượt; xem azureMonthTotal ở functions/api/position.js).
+async function kvPart(env, now) {
   if (!env.VI_TRI) throw new UserError("Chưa gắn kho nhớ chỗ nghe (KV VI_TRI)");
-  let positions = 0;
-  let cursor;
-  do {
-    const page = await env.VI_TRI.list({ prefix: "pos:", cursor, limit: 1000 });
-    positions += page.keys.length;
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor);
-  return { positions };
+  const total = await azureMonthTotal(env.VI_TRI, now);
+  return { kv: { positions: total.books }, azure: { month: total.month, used: total.used } };
 }
 
-export async function handleStorage(request, env, fetchFn = fetch) {
+// Sổ đếm giọng Google của tháng (đếm chính xác bởi functions/api/google-tts.js).
+async function googlePart(env, now) {
+  if (!env.VI_TRI) throw new UserError("Chưa gắn kho KV VI_TRI nên chưa đếm được");
+  return readGoogleUsage(await env.VI_TRI.get(googleUsageKey(now)), now);
+}
+
+export async function handleStorage(request, env, fetchFn = fetch, now = Date.now()) {
   const url = new URL(request.url);
   if (request.method !== "GET") return json({ ok: false, message: "Cách gọi không được hỗ trợ" }, 405);
   const branch = branchForHost(url.host) ?? "main";
-  const [r2, gh, kv] = await Promise.all([
+  const [r2, gh, kvAll, google] = await Promise.all([
     part(() => r2Part(env, branch)),
     part(() => githubPart(env, branch, fetchFn)),
-    part(() => kvPart(env)),
+    part(() => kvPart(env, now)),
+    part(() => googlePart(env, now)),
   ]);
-  return json({ ok: true, branch, r2, github: gh, kv });
+  const kv = kvAll.error ? kvAll : kvAll.kv;
+  const azure = kvAll.error ? kvAll : kvAll.azure;
+  return json({ ok: true, branch, r2, github: gh, kv, azure, google });
 }
 
 export const onRequest = (context) => handleStorage(context.request, context.env);

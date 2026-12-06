@@ -11,6 +11,7 @@ import { openEpub } from "./epub-book.js";
 import { setupVoice } from "./voice-ui.js";
 import { createPositionSync } from "./listen-position.js";
 import { resumeLabel } from "./position-helpers.js";
+import { azureWarning } from "./azure-usage.js";
 import { LANG_LABELS, readerParams, clampChapter, chapterView, epubUrl } from "./dang-doc-helpers.js";
 import { setupHighlights } from "./highlight-ui.js";
 import { setupLibrarySync } from "./library-sync.js";
@@ -174,6 +175,7 @@ $("lang-save").addEventListener("click", async () => {
     renderMeta();
     $("chapter-text").lang = lang;
     reader.voice?.setLanguage(lang);
+    showQuota(); // lời nhắc Azure đổi theo ngôn ngữ (chỉ sách tiếng Việt có giọng Google dự phòng)
     openBox(null);
     showMessage(`Đã đổi sang ${LANG_LABELS[lang]}, giọng đọc đã đổi theo.`, "ok");
   } catch (err) {
@@ -264,6 +266,7 @@ async function start() {
       $("resume").hidden = true; // đã nghe / đổi chương: thôi nhắc
       sync.note(reader.voice.player.state(), force);
     },
+    onAzureChars: (n) => sync.countAzure(n),
   });
   reader.notes = setupHighlights(info, {
     chapter: () => reader.chapter,
@@ -285,6 +288,16 @@ async function start() {
   // Máy khác có thể đã nghe xa hơn: hỏi máy chủ, chỗ mới hơn thắng
   const best = await sync.best();
   if (best && best !== local && !active) offerResume(best);
+  showQuota();
+}
+
+// Dòng nhắc nhỏ trong trình phát khi lượt Azure tháng này đã dùng từ 80% (ước tính, bước D).
+// Số lấy một lần lúc mở trang (cùng lần hỏi chỗ nghe), không hỏi lại khi đang nghe.
+function showQuota() {
+  const used = sync.azureEstimate();
+  const text = used == null ? "" : azureWarning(used, info.lang);
+  $("pl-quota").textContent = text;
+  $("pl-quota").hidden = !text;
 }
 
 // Nút "Nghe tiếp từ ...": cùng chương thì đặt sẵn đoạn (bấm phát là nghe từ đó); bấm nút là nghe luôn.

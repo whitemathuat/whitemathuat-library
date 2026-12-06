@@ -25,6 +25,7 @@
 //     xóa khỏi kệ bỏ cả highlight trong KV, trang truyện ghi "đoạn N" (tools/check_epub_library.js).
 // 21. Giọng Google dự phòng: máy chủ với Google + KV giả (đếm chữ, dừng ở 90%, cắt ≤ 4800 byte),
 //     trình phát tự đổi sang Google khi Azure hết lượt (tools/check_google_tts.js).
+// 22. Đếm ước chừng lượt Azure: sổ tạm trong máy, gửi kèm chỗ nghe, máy chủ không cộng hai lần, dòng nhắc 80% (tools/check_usage.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -44,6 +45,7 @@ import { checkSettings } from "./check_settings.js";
 import { checkDangDoc } from "./check_dang_doc.js";
 import { checkVoice } from "./check_voice.js";
 import { checkGoogleTts } from "./check_google_tts.js";
+import { checkUsage } from "./check_usage.js";
 import { checkPosition } from "./check_position.js";
 import { checkDetail } from "./check_detail.js";
 import { checkPhim } from "./check_phim.js";
@@ -189,6 +191,7 @@ errors.push(...(await checkSettings()));
 errors.push(...(await checkDangDoc()));
 errors.push(...(await checkVoice()));
 errors.push(...(await checkGoogleTts()));
+errors.push(...(await checkUsage()));
 errors.push(...(await checkPosition()));
 errors.push(...(await checkStorage()));
 errors.push(...(await checkHighlight()));

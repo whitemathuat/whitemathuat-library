@@ -71,11 +71,24 @@ export function storageRows(data) {
     meter: null,
     hint: "Mỗi cuốn chỉ vài chục chữ. Miễn phí, rất dư.",
   }), "Chưa đọc được kho nhớ chỗ nghe.");
-  rows.push({
-    title: "Giọng đọc · Azure",
-    value: "chưa đếm",
-    meter: null,
-    hint: "Sẽ đếm ở bước D. Gói miễn phí: 500.000 ký tự mỗi tháng.",
-  });
+  // Giọng đọc (bước D): free = phần miễn phí mỗi tháng, tự về 0 đầu tháng.
+  const AZURE_FREE = 500_000; // = js/azure-usage.js (không nhập file đó để trang nào cũng dùng được file này)
+  const monthText = (month) => (month ? `tháng ${month.slice(5)}/${month.slice(0, 4)}` : "tháng này");
+  add("Giọng đọc · Azure", data.azure, (p) => ({
+    value: `khoảng ${formatCount(p.used)} / ${formatCount(AZURE_FREE)} ký tự`,
+    meter: meter(p.used, AZURE_FREE),
+    hint: `Số ước chừng của ${monthText(p.month)} (giờ quốc tế UTC), tự về 0 đầu tháng sau. Máy đếm chữ đã đọc bằng giọng Azure, gửi kèm lúc nhớ chỗ nghe nên có thể chậm vài phút.`,
+  }), "Chưa đếm được lượt Azure.");
+  for (const k of data.google?.kinds ?? []) {
+    rows.push({
+      title: `Giọng Google · ${k.name}`,
+      value: `${formatCount(k.used)} / ${formatCount(k.free)} ký tự`,
+      meter: meter(k.used, k.free),
+      hint: `Đếm chính xác, ${monthText(data.google.month)} (giờ California), tự về 0 đầu tháng sau. Dừng ở 90% (${formatCount(k.stopAt)} ký tự) để không bị tính tiền.`,
+    });
+  }
+  if (!data.google || data.google.error) {
+    rows.push({ title: "Giọng Google", value: "—", meter: null, hint: data.google?.error ?? "Chưa đếm được lượt Google." });
+  }
   return rows;
 }

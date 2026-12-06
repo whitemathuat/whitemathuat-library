@@ -11,7 +11,7 @@ import { voicesFor, SPEED_MIN, SPEED_MAX, SPEED_PRESETS, isSpeed, stepSpeed, spe
 const $ = (id) => document.getElementById(id);
 
 // info = sách (slug, lang...), host = trang đọc (xem js/voice-player.js),
-// hooks = { onPosition(force), onPlaying(playing) } (không bắt buộc).
+// hooks = { onPosition(force), onPlaying(playing), onAzureChars(n) } (không bắt buộc).
 export function setupVoice(info, host, hooks = {}) {
   let voiceKey = "";
   const select = $("pl-voice");
@@ -103,6 +103,7 @@ export function setupVoice(info, host, hooks = {}) {
       onMessage(text) {
         $("pl-msg").textContent = text;
       },
+      onAzureChars: (n) => hooks.onAzureChars?.(n),
     },
   });
 

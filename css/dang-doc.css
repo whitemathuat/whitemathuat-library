@@ -250,6 +250,9 @@
 .pl-chapters:hover { background: #ea9dbc; }
 .pl-msg { grid-area: msg; font: italic 500 13px/1.5 var(--hand); color: var(--yellow); }
 .pl-msg:empty { display: none; }
+/* Nhắc lượt Azure sắp hết: chữ nhỏ, nhạt, không làm thanh phát rối */
+.pl-quota { grid-column: 1 / -1; margin: 0; /* hàng riêng dưới cùng, chỉ có khi đang hiện */ font: 400 12px/1.45 var(--sans); color: rgba(251, 246, 234, .78); }
+.pl-quota[hidden] { display: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- Điện thoại ---------- */
@@ -268,6 +271,7 @@
   .para { font-size: 16px; }
   /* Trình phát: thanh dưới cùng màn hình, chữ chừa chỗ để không bị che */
   body:has(#player) { padding-bottom: 215px; }
+  body:has(#pl-quota:not([hidden])) { padding-bottom: 250px; } /* thêm chỗ cho dòng nhắc lượt Azure */
   .player { position: fixed; left: 0; right: 0; bottom: 0; grid-template-columns: minmax(0, 1fr); grid-template-areas: "progress" "controls" "options" "msg";
     gap: 10px; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; box-shadow: 0 -10px 30px rgba(29, 53, 134, .22); }
   .pl-controls { justify-content: space-between; }

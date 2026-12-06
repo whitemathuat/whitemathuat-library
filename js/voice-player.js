@@ -12,11 +12,13 @@
 // host = trang đọc, cho biết:
 //   host.chapterCount(), host.chapterTitle(i), host.paragraphs(i) -> Promise<[{ text, heading }]>,
 //   host.showChapter(i) -> hiện chương i trên trang (trang sẽ gọi lại player.chapterShown(i)).
-// events: onPara(i) đoạn đang đọc (-1 = tên chương), onState({ playing, loading }), onMessage(text).
+// events: onPara(i) đoạn đang đọc (-1 = tên chương), onState({ playing, loading }), onMessage(text),
+//   onAzureChars(n) (không bắt buộc) = vừa tải về một khúc giọng Azure dài n ký tự (để ước tính lượt dùng).
 // Dự phòng (bước D): giọng Azure tiếng Việt báo "hết lượt" (quota) hai lần -> tự đổi sang giọng Google
 // cùng giới (js/voice-helpers.js backupVoices), đọc tiếp đúng khúc đó, hiện một dòng nhắc nhỏ.
 // Giọng người dùng chọn vẫn giữ nguyên (state().voice), lần sau mở trang lại thử Azure trước.
 import { makeChunks, paraAtTime, silentMp3, findVoice, backupVoices } from "./voice-helpers.js";
+import { azureChars } from "./azure-usage.js";
 
 export class VoiceError extends Error {
   constructor(code, message) {
@@ -99,7 +101,12 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
         googleQueue = p.catch(() => {});
       } else p = fetchAudio(chunk.text, voice);
       cache.set(key, p);
-      p.then(() => cache.get(key) === p && ready.add(key), () => cache.delete(key));
+      p.then(() => {
+        if (cache.get(key) === p) ready.add(key);
+        // Azure đã đọc xong khúc này (kể cả khúc tải trước): báo số ký tự để ước tính lượt đã dùng (bước D).
+        // Giọng Google không báo ở đây: máy chủ đã đếm chính xác.
+        if (findVoice(voice)?.provider === "azure") events.onAzureChars?.(azureChars(chunk.text));
+      }, () => cache.delete(key));
     }
     return cache.get(key);
   }

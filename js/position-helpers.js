@@ -39,8 +39,10 @@ export const samePlace = (a, b) => Boolean(a && b) && a.chapter === b.chapter &&
 
 // Có nên gửi lên máy chủ bây giờ không? force = dừng, đổi chương, rời trang (gửi ngay nếu chỗ đã đổi);
 // đang nghe bình thường thì chỉ gửi khi đã qua SERVER_EVERY_MS kể từ lần gửi trước.
-export function shouldSend({ pos, lastSent, lastSentAt, now, force }) {
-  if (!pos || samePlace(pos, lastSent)) return false;
+// unsent = còn ký tự Azure chưa báo (bước D): khi force thì gửi cả lúc chỗ không đổi.
+export function shouldSend({ pos, lastSent, lastSentAt, now, force, unsent = false }) {
+  if (!pos) return false;
+  if (samePlace(pos, lastSent)) return Boolean(force && unsent);
   return force || now - lastSentAt >= SERVER_EVERY_MS;
 }
 

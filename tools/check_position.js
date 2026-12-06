@@ -114,7 +114,7 @@ async function checkServer(errors) {
 
   const saved = await call({ body, env });
   const want = { chapter: 2, para: 7, voice: "vi-VN-NamMinhNeural", rate: 1.5, at: NOW }; // giờ máy chủ
-  expect("máy chủ: lưu", [saved.status, saved.data], [200, { ok: true, saved: true, position: want }]);
+  expect("máy chủ: lưu", [saved.status, saved.data], [200, { ok: true, saved: true, counted: false, position: want }]);
   expect("máy chủ: dòng trong kho", JSON.parse(kv.data.get("pos:giam-cam")), want);
 
   const read = await call({ method: "GET", query: "?sach=giam-cam", env });
