@@ -77,6 +77,7 @@ function renderToc() {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.i = i;
+    button.dataset.depth = c.depth ?? 0; // chương con lùi vào như mục lục Calibre (CSS .toc button[data-depth])
     button.innerHTML = `<span class="toc-n"></span><span class="toc-name"></span>`;
     button.firstChild.textContent = String(i + 1).padStart(2, "0");
     button.lastChild.textContent = c.title;

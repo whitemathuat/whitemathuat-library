@@ -50,8 +50,29 @@ export function makeZip(files) {
 const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // Một cuốn EPUB. chapters = [{ title, body (HTML trong <body>) }]; cover = Buffer ảnh (không bắt buộc).
+// Mục lục lồng nhau theo depth: chương con nằm TRONG chương cha (navPoint trong navPoint, <ol> trong <li>).
+function nestToc(chapters, { open, close, childStart = "", childEnd = "" }) {
+  let out = "";
+  let prev = -1; // depth của mục vừa viết, -1 = chưa có
+  chapters.forEach((c, i) => {
+    if (c.inToc === false) return;
+    const depth = c.depth ?? 0;
+    if (prev >= 0 && depth > prev) out += childStart; // chương con đầu tiên: mục cha còn mở
+    else if (prev >= 0) {
+      out += close; // đóng mục trước
+      for (let k = prev; k > depth; k--) out += childEnd + close; // đóng các mục cha đã hết con
+    }
+    out += open(c, i);
+    prev = depth;
+  });
+  if (prev >= 0) out += close;
+  for (let k = prev; k > 0; k--) out += childEnd + close;
+  return out;
+}
+
 // epub2 = true: kiểu cũ (mục lục toc.ncx, bìa ghi bằng <meta name="cover">, file đặt trong thư mục con).
-// chapters: [{ title, body, inToc? }] — inToc: false = chương không có trong mục lục (như trang bìa, lời đề tặng).
+// chapters: [{ title, body, inToc?, depth? }] — inToc: false = chương không có trong mục lục (như trang bìa, lời đề tặng);
+// depth = chương con lùi vào mấy bậc trong mục lục (mỗi lần chỉ tăng 1 bậc).
 export function makeEpub({ title, author, language = "vi", chapters, cover = null, coverType = "image/png", epub2 = false }) {
   const dir = epub2 ? "OEBPS/" : "";
   const textDir = epub2 ? "Text/" : "";
@@ -74,11 +95,14 @@ export function makeEpub({ title, author, language = "vi", chapters, cover = nul
   }
   if (epub2) {
     items.push('<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>');
-    const points = chapters.map((c, i) => c.inToc === false ? "" : `<navPoint id="n${i + 1}" playOrder="${i + 1}"><navLabel><text>${esc(c.title)}</text></navLabel><content src="${textDir}chuong%20${i + 1}.xhtml#top"/></navPoint>`).join("");
+    const points = nestToc(chapters, {
+      open: (c, i) => `<navPoint id="n${i + 1}" playOrder="${i + 1}"><navLabel><text>${esc(c.title)}</text></navLabel><content src="${textDir}chuong%20${i + 1}.xhtml#top"/>`,
+      close: "</navPoint>",
+    });
     files.push({ name: `${dir}toc.ncx`, data: `<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap>${points}</navMap></ncx>` });
   } else {
     items.push('<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>');
-    const links = chapters.map((c, i) => c.inToc === false ? "" : `<li><a href="chuong%20${i + 1}.xhtml">${esc(c.title)}</a></li>`).join("");
+    const links = nestToc(chapters, { open: (c, i) => `<li><a href="chuong%20${i + 1}.xhtml">${esc(c.title)}</a>`, close: "</li>", childStart: "<ol>", childEnd: "</ol>" });
     files.push({ name: "nav.xhtml", data: `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>${links}</ol></nav></body></html>` });
   }
   const coverMeta = epub2 && cover ? '<meta name="cover" content="anh-bia"/>' : "";

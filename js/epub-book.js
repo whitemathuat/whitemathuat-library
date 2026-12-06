@@ -40,22 +40,41 @@ export function resolvePath(fromFile, href) {
   return parts.join("/");
 }
 
+// Mỗi mục trong mục lục: { title, file, depth }. depth = độ lùi vào: 0 = chương lớn, 1 = chương con, ...
+
 // Mục lục EPUB 3 (nav.xhtml): các link trong <nav epub:type="toc">, theo thứ tự.
+// Độ lùi = số danh sách <ol> lồng nhau đang mở quanh link, trừ 1.
 function readNav(html, navPath) {
   const nav = /<nav\b[^>]*epub:type\s*=\s*["'][^"']*\btoc\b[^"']*["'][^>]*>([\s\S]*?)<\/nav>/i.exec(html) ?? /<nav\b[^>]*>([\s\S]*?)<\/nav>/i.exec(html);
   if (!nav) return [];
-  return [...nav[1].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
-    .map((m) => ({ title: plainText(m[2]), file: resolvePath(navPath, tagAttrs(m[1]).href ?? "") }))
-    .filter((t) => t.title && t.file);
+  const toc = [];
+  let open = 0;
+  for (const m of nav[1].matchAll(/<(\/?)ol\b[^>]*>|<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+    if (m[3] === undefined) {
+      open += m[1] ? -1 : 1; // <ol> mở thêm một bậc, </ol> đóng lại
+      continue;
+    }
+    const title = plainText(m[3]);
+    const file = resolvePath(navPath, tagAttrs(m[2]).href ?? "");
+    if (title && file) toc.push({ title, file, depth: Math.max(0, open - 1) });
+  }
+  return toc;
 }
 
 // Mục lục EPUB 2 (toc.ncx): mỗi <navPoint> có <text>tên</text> và <content src="file"/>.
+// navPoint nằm trong navPoint khác = chương con; độ lùi = số navPoint đang mở quanh nó.
 function readNcx(xml, ncxPath) {
   const toc = [];
-  for (const piece of xml.split(/<(?:\w+:)?navPoint\b/i).slice(1)) {
-    const title = firstText(piece, "text");
-    const content = allTags(piece, "content")[0];
-    if (title && content?.src) toc.push({ title, file: resolvePath(ncxPath, content.src) });
+  let open = 0;
+  for (const m of xml.matchAll(/<(\/?)(?:\w+:)?navPoint\b([\s\S]*?)(?=<\/?(?:\w+:)?navPoint\b|$)/gi)) {
+    if (m[1]) {
+      open = Math.max(0, open - 1); // </navPoint>
+      continue;
+    }
+    const title = firstText(m[2], "text");
+    const content = allTags(m[2], "content")[0];
+    if (title && content?.src) toc.push({ title, file: resolvePath(ncxPath, content.src), depth: open });
+    open += 1;
   }
   return toc;
 }
@@ -110,28 +129,33 @@ export async function openEpub(bytes) {
     const ncx = manifest.get(spineTag.toc) ?? items.find((it) => it.type === "application/x-dtbncx+xml");
     if (ncx && entries.has(ncx.path)) toc = readNcx(await readTextFile(ncx.path), ncx.path);
   }
-  const tocTitle = new Map();
-  for (const t of toc) if (!tocTitle.has(t.file)) tocTitle.set(t.file, t.title);
+  const tocEntry = new Map(); // file -> mục đầu tiên trỏ tới file đó
+  for (const t of toc) if (!tocEntry.has(t.file)) tocEntry.set(t.file, t);
 
-  // 6. Thứ tự đọc (spine) -> danh sách chương. Tên chương lấy từ mục lục.
+  // 6. Thứ tự đọc (spine) -> danh sách chương { title, path, depth }. Tên + độ lùi lấy từ mục lục (lùi tối đa 3 bậc).
   const chapters = [];
   for (const ref of allTags(opf, "itemref")) {
     const item = manifest.get(ref.idref);
     if (!item || ref.linear === "no" || !entries.has(item.path)) continue;
-    chapters.push({ title: tocTitle.get(item.path) ?? "", path: item.path });
+    const entry = tocEntry.get(item.path);
+    chapters.push({ title: entry?.title ?? "", path: item.path, depth: Math.min(entry?.depth ?? 0, 3) });
   }
   if (!chapters.length) throw new Error("EPUB không có chương nào");
 
   // 7. Trang không có trong mục lục (bìa, trang thông tin, lời đề tặng, chương bị cắt làm nhiều file...):
-  //    đặt tên dễ hiểu thay vì "Phần n". Chỉ đổi TÊN, thứ tự chương giữ nguyên (vị trí đọc, highlight không lệch).
+  //    đặt tên dễ hiểu thay vì "Phần n", lùi vào bằng chương có tên ngay trước nó.
+  //    Chỉ đổi TÊN, thứ tự chương giữ nguyên (vị trí đọc, highlight không lệch).
   let lastTitle = "";
+  let lastDepth = 0;
   for (const c of chapters) {
     if (c.title) {
       lastTitle = c.title;
+      lastDepth = c.depth;
       continue;
     }
     const paragraphs = htmlToParagraphs(await readTextFile(c.path));
     c.title = untitledName(paragraphs, lastTitle);
+    c.depth = lastDepth;
   }
 
   return {

@@ -76,7 +76,22 @@ async function checkEpubReading(errors) {
     const chapters = [{ title: "Bìa", body: "<div></div>", inToc: false }, CHAPTERS[0], { title: "Đề tặng", body: "<p>Thương tặng mẹ.</p>", inToc: false }];
     const book = await openEpub(new Uint8Array(makeEpub({ title: "A", author: "B", chapters, epub2 })));
     expect(`${epub2 ? "EPUB 2" : "EPUB 3"} có trang ngoài mục lục: tên chương`, book.chapters.map((c) => c.title), ["Bìa sách", "Ngõ nhỏ", "Ngõ nhỏ (tiếp)"]);
+
+    // Mục lục lồng nhau (như Kẻ Song Trùng: "CUỘC VÂY BẮT" > "1", "2"): chương con lùi vào, trang ngoài mục lục lùi theo chương trước
+    const nested = [
+      { title: "Bìa", body: "<div></div>", inToc: false },
+      { title: "PHẦN MỘT", body: "<p>a</p>" },
+      { title: "1", body: "<p>b</p>", depth: 1 },
+      { title: "Cảnh 1", body: "<p>c</p>", depth: 2 },
+      { title: "x", body: "<p>c tiếp</p>", inToc: false },
+      { title: "2", body: "<p>d</p>", depth: 1 },
+      { title: "PHẦN HAI", body: "<p>e</p>" },
+    ];
+    const nbook = await openEpub(new Uint8Array(makeEpub({ title: "A", author: "B", chapters: nested, epub2 })));
+    expect(`${epub2 ? "EPUB 2" : "EPUB 3"} mục lục lồng nhau: độ lùi`, nbook.chapters.map((c) => `${c.depth}:${c.title}`),
+      ["0:Bìa sách", "0:PHẦN MỘT", "1:1", "2:Cảnh 1", "2:Cảnh 1 (tiếp)", "1:2", "0:PHẦN HAI"]);
   }
+  expect("chương không lồng nhau: độ lùi 0", (await openEpub(new Uint8Array(makeEpub({ title: "A", author: "B", chapters: CHAPTERS })))).chapters.map((c) => c.depth), [0, 0, 0]);
 
   // File không phải EPUB
   for (const [name, bytes] of [

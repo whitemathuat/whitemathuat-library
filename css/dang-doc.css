@@ -83,6 +83,10 @@
 .toc button[aria-current="true"] { background: var(--highlight); }
 .toc-n { flex: 0 0 24px; font: 400 11px var(--mono); color: var(--muted); }
 .toc-name { min-width: 0; overflow-wrap: anywhere; }
+/* Chương con lùi vào (số thứ tự vẫn thẳng cột bên trái); chữ nhạt hơn chương lớn một chút */
+.toc button[data-depth="1"] .toc-name { padding-left: 18px; font-weight: 400; }
+.toc button[data-depth="2"] .toc-name { padding-left: 36px; font-weight: 400; }
+.toc button[data-depth="3"] .toc-name { padding-left: 54px; font-weight: 400; }
 /* Bấm "Chương" ở thanh nghe: khung mục lục sáng lên một chút (js/voice-ui.js) */
 .toc-flash { animation: toc-flash 1.2s ease-out; }
 @keyframes toc-flash { 0%, 30% { box-shadow: 0 0 0 3px var(--navy); } 100% { box-shadow: 0 0 0 3px transparent; } }

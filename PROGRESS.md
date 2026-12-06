@@ -29,7 +29,7 @@ Short status page: rewrite it, do not append a diary. Verification details go in
   3. Optional (deletes the 2 test chapters for real; to get them back run `doc-ca-cuon.cmd`): reader left column, bottom → "Xóa giọng đọc" → read the box → confirm → the VieNeu voice leaves the menu. "Xóa khỏi kệ" now also deletes a book's audio (the box says so).
 
 ## Next steps
-- User checks Kẻ Song Trùng's chapter list on the dev preview (DECISIONS 43): https://dev.whitemathuat-library.pages.dev/dang-doc/doc.html?sach=ke-song-trung — first entries should read Bìa sách, Mục Lục, Trang đầu, TÁC GIẢ, TÁC GIẢ (tiếp) ×2, CUỘC VÂY BẮT.
+- User checks Kẻ Song Trùng's chapter list on the dev preview (DECISIONS 43, 44): https://dev.whitemathuat-library.pages.dev/dang-doc/doc.html?sach=ke-song-trung — first entries should read Bìa sách, Mục Lục, Trang đầu, TÁC GIẢ, TÁC GIẢ (tiếp) ×2, CUỘC VÂY BẮT, then "1", "2"… indented under it. Indent not yet seen in a browser (local stub server was blocked).
 0. User tries the new speed box on the reader (DECISIONS 34: − / + by 0.05, quick 0.9–1.5). User tries Emma + Evelyn in the reader's voice menu.
 1. User tries DECISIONS 29 on the dev preview, on the shelf book: select words → Tô / Ghi chú → "Thêm vào thư viện" (check prefilled add page, save, wait 1–2 min, book page Annotation shows "đoạn N") → tô one more → "Cập nhật thư viện (1 mới)" → "Drop" (prefilled) → "Xóa khỏi kệ" (read the confirm) → upload the same EPUB again (same folder name): old highlights come back.
 2. User tries on the dev preview: "+ Thêm" → Truyện without a Kindle file (type title + author, cover) → library card "chưa có highlight", book page; edit it; add a Phim; set a truyện to Drop and back; delete a test book.
