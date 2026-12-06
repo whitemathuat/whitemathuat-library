@@ -58,6 +58,26 @@ export function removeDialog({ book, library, total, libraryCount = 0, unsynced 
   return { text: `Xóa “${book.title}”${size} khỏi kệ?`, hint: `${kept}${github}`, yes: "Xóa khỏi kệ", sync: false };
 }
 
+// Sách có giọng đọc VieNeu đọc sẵn (DECISIONS 42): thêm một câu nhẹ vào hộp hỏi "Xóa khỏi kệ".
+// audioBytes = cỡ các MP3 (0 = không có giọng đọc sẵn -> hộp hỏi giữ nguyên).
+export function withAudioNote(dialog, audioBytes) {
+  if (!(audioBytes > 0)) return dialog;
+  const note = `Giọng đọc VieNeu đọc sẵn (${formatBytes(audioBytes)}) cũng xóa theo.`;
+  return { ...dialog, hint: dialog.hint ? `${dialog.hint} ${note}` : note };
+}
+
+// Hộp hỏi "Xóa giọng đọc" (giữ sách). voices = [{ name, bytes }] các giọng VieNeu của cuốn này.
+export function removeVoiceDialog(title, voices) {
+  const bytes = voices.reduce((sum, v) => sum + (Number(v.bytes) || 0), 0);
+  const names = voices.map((v) => v.name).join(", ");
+  return {
+    text: `Xóa giọng đọc VieNeu ${names} (${formatBytes(bytes)}) của “${title}”?`,
+    hint: "Sách, highlight và chỗ đang nghe vẫn giữ nguyên; trang đọc sẽ đọc bằng giọng thường. Muốn có lại thì làm lại MP3 trên máy tính.",
+    yes: "Xóa giọng đọc",
+    sync: false,
+  };
+}
+
 // ---------- Gói dữ liệu trang đọc -> trang Thêm sách ----------
 // Trang đọc cất gói này rồi mở books/add.html?tu-ke=<slug> (hoặc ?sua=<slug>&tu-ke=<slug> khi đã có trong thư viện).
 // Trang Thêm sách không có file EPUB, nên tên chương + highlight đã dựng sẵn thành notes.json ở đây.

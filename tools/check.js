@@ -28,6 +28,8 @@
 // 22. Đếm ước chừng lượt Azure: sổ tạm trong máy, gửi kèm chỗ nghe, máy chủ không cộng hai lần, dòng nhắc 80% (tools/check_usage.js).
 // 23. Giọng VieNeu đọc sẵn: chia đoạn đúng như trang đọc, giây bắt đầu từng đoạn, manifest, máy chủ /api/giong (Range, danh sách giọng);
 //     trang đọc phát MP3 VieNeu, bấm đoạn = tua, chương chưa có -> giọng dự phòng, không đếm lượt Azure (tools/check_vieneu.js).
+// 24. Xóa giọng VieNeu với kho R2 giả: nhiều trang danh sách, chỉ đúng cuốn/nhánh, xóa cùng sách, "Xóa giọng đọc"
+//     chặn tên lạ, câu hỏi xác nhận, "còn dưới 1 phút" (tools/check_vieneu_delete.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -55,6 +57,7 @@ import { checkStorage } from "./check_storage.js";
 import { checkHighlight } from "./check_highlight.js";
 import { checkEpubLibrary } from "./check_epub_library.js";
 import { checkVieneu } from "./check_vieneu.js";
+import { checkVieneuDelete } from "./check_vieneu_delete.js";
 import { cleanEpubNotes } from "../js/epub-notes.js";
 
 const errors = [];
@@ -200,6 +203,7 @@ errors.push(...(await checkStorage()));
 errors.push(...(await checkHighlight()));
 errors.push(...(await checkEpubLibrary()));
 errors.push(...(await checkVieneu()));
+errors.push(...(await checkVieneuDelete()));
 
 if (errors.length) {
   console.log(`CÓ ${errors.length} LỖI:`);

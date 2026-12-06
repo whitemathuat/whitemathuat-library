@@ -25,6 +25,8 @@ export function voiceId(name) {
 // Chỗ để MP3 trong kho R2, cạnh file EPUB "<nhánh>/<slug>.epub":
 //   "<nhánh>/giong/<slug>/<giọng>/ch001.mp3" (chương 1) ... + ".../manifest.json"
 export const audioPrefix = (branch, slug, voice) => `${branch}/giong/${slug}/${voice}/`;
+// Mọi giọng của một cuốn (xóa giọng đọc / xóa sách khỏi kệ, DECISIONS 42)
+export const bookAudioPrefix = (branch, slug) => `${branch}/giong/${slug}/`;
 export const chapterFile = (n) => `ch${String(n + 1).padStart(3, "0")}.mp3`; // n đếm từ 0
 export const audioKey = (branch, slug, voice, file) => audioPrefix(branch, slug, voice) + file;
 

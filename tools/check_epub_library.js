@@ -51,7 +51,7 @@ async function save(body, github = fakeGithub()) {
 }
 
 // GitHub giả cho kệ Đang đọc: chỉ cần liệt kê thư mục dang-doc/<slug> và nhận một commit.
-function shelfGithub(slugs) {
+export function shelfGithub(slugs) {
   const calls = [];
   const fetchFn = async (url, opts) => {
     const p = url.replace("https://api.github.com/repos/whitemathuat/whitemathuat-library", "");

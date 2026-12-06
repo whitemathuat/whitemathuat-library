@@ -222,7 +222,13 @@ export function fakeR2(files = {}) {
     },
     head: async (key) => (store.has(key) ? { size: store.get(key).length } : null),
     get: async (key) => (store.has(key) ? { body: store.get(key), size: store.get(key).length } : null),
-    delete: async (key) => void store.delete(key),
+    deletes: [], // mỗi lần gọi delete: số file (R2 thật nhận một tên hoặc một danh sách tối đa 1000 tên)
+    async delete(keys) {
+      const list = Array.isArray(keys) ? keys : [keys];
+      if (list.length > 1000) throw new Error("R2 chỉ xóa tối đa 1000 file mỗi lần");
+      this.deletes.push(list.length);
+      for (const k of list) store.delete(k);
+    },
     async list({ prefix = "", cursor, limit = 1000 } = {}) {
       const all = [...store].filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, size: v.length }));
       const from = Number(cursor ?? 0);

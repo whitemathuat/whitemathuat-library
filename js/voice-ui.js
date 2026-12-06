@@ -8,7 +8,7 @@
 // giọng thường chọn gần nhất được nhớ riêng ("dang-doc:voice-tts:<ngôn ngữ>") để đọc chương chưa có MP3.
 import { createPlayer } from "./voice-player.js";
 import { setupMediaSession } from "./voice-media.js";
-import { voicesFor, isVieneuVoice, SPEED_MIN, SPEED_MAX, SPEED_PRESETS, isSpeed, stepSpeed, speedLabel, minutesLeft } from "./voice-helpers.js";
+import { voicesFor, isVieneuVoice, SPEED_MIN, SPEED_MAX, SPEED_PRESETS, isSpeed, stepSpeed, speedLabel, timeLeftText } from "./voice-helpers.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -63,8 +63,8 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
     const share = real ? real.position / real.duration : total ? (i + 1) / total : 0;
     $("pl-bar").style.width = `${Math.round(share * 100)}%`;
     const chars = paras.slice(i).reduce((sum, p) => sum + p.text.length, 0);
-    const minutes = real ? Math.max(0, Math.round((real.duration - real.position) / rate / 60)) : minutesLeft(chars, rate);
-    $("pl-left").textContent = total ? `còn ${real ? "" : "≈ "}${minutes} phút` : "";
+    const seconds = real ? (real.duration - real.position) / rate : chars / 15 / rate; // ~15 ký tự mỗi giây (như minutesLeft)
+    $("pl-left").textContent = total ? timeLeftText(seconds, Boolean(real)) : "";
   }
 
   // Phần trên màn hình không bị thanh phát che (điện thoại: thanh ở dưới cùng)
@@ -208,6 +208,17 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
     setLanguage(lang) {
       const { chosen, fallback } = fillVoices(lang);
       player.setVoice(chosen, fallback);
+    },
+    // Giọng VieNeu của cuốn này vừa bị xóa ("Xóa giọng đọc", DECISIONS 42): bỏ khỏi danh sách;
+    // đang chọn giọng VieNeu thì đọc tiếp bằng giọng thường gần nhất.
+    dropVieneu() {
+      if (vieneu) vieneu.voices = [];
+      const wasVieneu = isVieneuVoice(player.state().voice);
+      const { chosen, fallback } = fillVoices(info.lang);
+      if (wasVieneu) {
+        localStorage.setItem(voiceKey, chosen);
+        player.setVoice(chosen, fallback);
+      }
     },
     // Trang vừa hiện chương i với các đoạn `list`.
     chapterShown(i, list) {

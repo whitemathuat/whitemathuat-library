@@ -1,6 +1,7 @@
 // Mục "Dung lượng" ở trang Cài đặt (js/storage-panel.js) hỏi đây mỗi lần mở trang. Nằm sau cổng mật khẩu.
 //   GET /api/storage -> { ok: true, r2, github, kv }  (mỗi phần là số liệu, hoặc { error: "lời giải thích" })
-//     r2:     { bytes, count, books }   kho EPUB (cả hai nhánh); books = số cuốn của nhánh đang xem
+//     r2:     { bytes, count, audioBytes, audioCount, books, audioBooks }   kho R2 (cả hai nhánh), audio* = giọng VieNeu;
+//             books / audioBooks = số cuốn EPUB / số cuốn có giọng đọc sẵn của nhánh đang xem
 //     github: { bytes, files, biggest: { path, bytes } }   bytes = cả kho, TÍNH CẢ bản cũ đã xóa
 //     kv:     { positions }             số cuốn đang được nhớ chỗ nghe
 //     azure:  { month, used }           ƯỚC TÍNH ký tự giọng Azure tháng này (giờ UTC), cộng từ các dòng pos:*
@@ -24,15 +25,22 @@ async function part(fn) {
 async function r2Part(env, branch) {
   const bucket = epubBucket(env);
   const usage = await bucketUsage(bucket);
-  // Số cuốn của nhánh đang xem (main = sách thật)
+  // Nhánh đang xem (main = sách thật): số cuốn EPUB ("<nhánh>/<slug>.epub")
+  // và số cuốn có giọng đọc VieNeu ("<nhánh>/giong/<slug>/...")
   let books = 0;
+  const audioBooks = new Set();
   let cursor;
   do {
     const page = await bucket.list({ prefix: `${branch}/`, cursor, limit: 1000 });
-    books += page.objects.length;
+    for (const { key } of page.objects) {
+      const rest = key.slice(branch.length + 1);
+      if (/^[^/]+\.epub$/.test(rest)) books += 1;
+      const audio = rest.match(/^giong\/([^/]+)\//);
+      if (audio) audioBooks.add(audio[1]);
+    }
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  return { ...usage, books };
+  return { ...usage, books, audioBooks: audioBooks.size };
 }
 
 async function githubPart(env, branch, fetchFn) {

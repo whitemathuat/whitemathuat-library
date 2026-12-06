@@ -8,6 +8,7 @@
 // Highlight + ghi chú (DECISIONS 29 bước 2): js/highlight-ui.js.
 // Đưa vào thư viện / cập nhật / drop + hộp hỏi "Xóa khỏi kệ" theo tình hình (bước 3): js/library-sync.js.
 // Giọng VieNeu đọc sẵn (DECISIONS 41): js/vieneu-source.js, hỏi cùng lúc với tải sách.
+// "Xóa giọng đọc" (giữ sách) + câu nhắc trong hộp "Xóa khỏi kệ" khi sách có giọng đọc sẵn (DECISIONS 42).
 import { openEpub } from "./epub-book.js";
 import { setupVoice } from "./voice-ui.js";
 import { createPositionSync } from "./listen-position.js";
@@ -17,12 +18,14 @@ import { LANG_LABELS, readerParams, clampChapter, chapterView, epubUrl } from ".
 import { setupHighlights } from "./highlight-ui.js";
 import { setupLibrarySync } from "./library-sync.js";
 import { createVieneuSource } from "./vieneu-source.js";
+import { withAudioNote, removeVoiceDialog } from "./shelf-library.js";
+import { formatBytes } from "./storage-helpers.js";
 
 const $ = (id) => document.getElementById(id);
 const books = JSON.parse($("shelf-books").textContent);
 const params = readerParams(location.search);
 const info = books.find((b) => b.slug === params.slug);
-const reader = { epub: null, chapter: 0, voice: null, notes: null, library: null };
+const reader = { epub: null, chapter: 0, voice: null, notes: null, library: null, vieneu: null, vieneuVoices: [] };
 const paraCache = new Map(); // số chương -> Promise<các đoạn> (giữ vài chương gần nhất)
 const sync = createPositionSync(params.slug);
 let active = false; // người dùng đã nghe hoặc đổi chương trong lần mở này (mới ghi chỗ nghe khi rời trang)
@@ -139,9 +142,10 @@ async function showChapter(i, scroll) {
 $("prev").addEventListener("click", () => showChapter(reader.chapter - 1, true));
 $("next").addEventListener("click", () => showChapter(reader.chapter + 1, true));
 
-// Gửi một yêu cầu lưu lên máy chủ (functions/api/save-reading.js), trả về câu trả lời hoặc báo lỗi.
-async function saveReading(body) {
-  const res = await fetch("../api/save-reading", {
+// Gửi một yêu cầu lưu lên máy chủ (functions/api/save-reading.js, hoặc /api/giong để xóa giọng đọc),
+// trả về câu trả lời hoặc báo lỗi.
+async function saveReading(body, api = "save-reading") {
+  const res = await fetch(`../api/${api}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -151,7 +155,7 @@ async function saveReading(body) {
   return reply;
 }
 
-// Mở một hộp nhỏ dưới hai nút (hộp đổi ngôn ngữ hoặc hộp hỏi xóa); null = đóng hết.
+// Mở một hộp nhỏ dưới các nút (hộp đổi ngôn ngữ hoặc hộp hỏi xóa); null = đóng hết.
 function openBox(id) {
   $("lang-box").hidden = id !== "lang-box";
   $("confirm").hidden = id !== "confirm";
@@ -193,15 +197,24 @@ $("lang-save").addEventListener("click", async () => {
 const confirmButtons = ["confirm-sync", "confirm-yes", "confirm-no"];
 const lockConfirm = (locked) => confirmButtons.forEach((id) => ($(id).disabled = locked));
 
-$("remove").addEventListener("click", () => {
-  const dialog = reader.library?.removeDialog() ?? { text: `Xóa hẳn “${info.title}” khỏi kệ? Mất cả file EPUB.`, hint: "", yes: "Xóa hẳn", sync: false };
+let confirmAction = "shelf"; // hộp hỏi đang hỏi gì: "shelf" = xóa khỏi kệ, "voice" = xóa giọng đọc
+const audioBytes = () => reader.vieneuVoices.reduce((sum, v) => sum + (v.bytes || 0), 0);
+
+function showConfirm(dialog, action) {
+  confirmAction = action;
   $("confirm-text").textContent = dialog.text;
   $("confirm-hint").textContent = dialog.hint;
   $("confirm-hint").hidden = !dialog.hint;
   $("confirm-yes").textContent = dialog.yes;
   $("confirm-sync").hidden = !dialog.sync;
   openBox("confirm");
+}
+
+$("remove").addEventListener("click", () => {
+  const dialog = reader.library?.removeDialog() ?? { text: `Xóa hẳn “${info.title}” khỏi kệ? Mất cả file EPUB.`, hint: "", yes: "Xóa hẳn", sync: false };
+  showConfirm(withAudioNote(dialog, audioBytes()), "shelf");
 });
+$("remove-voice").addEventListener("click", () => showConfirm(removeVoiceDialog(info.title, reader.vieneuVoices), "voice"));
 $("confirm-no").addEventListener("click", () => openBox(null));
 
 async function removeFromShelf() {
@@ -219,9 +232,26 @@ async function removeFromShelf() {
     lockConfirm(false);
   }
 }
+// "Xóa giọng đọc": bỏ MP3 VieNeu của cuốn này trong R2, giữ sách + highlight + chỗ đang nghe.
+async function removeVoices() {
+  showMessage("Đang xóa giọng đọc, chờ chút…");
+  try {
+    const reply = await saveReading({ slug: info.slug, delete: true }, "giong");
+    reader.vieneuVoices = [];
+    reader.vieneu?.forget();
+    reader.voice?.dropVieneu();
+    $("remove-voice").hidden = true;
+    openBox(null);
+    showMessage(`${reply.message} (${formatBytes(reply.bytes)})`, "ok");
+  } catch (err) {
+    showMessage(`Chưa xóa được: ${err.message}`, "error");
+  }
+  lockConfirm(false);
+}
 $("confirm-yes").addEventListener("click", () => {
   lockConfirm(true);
-  removeFromShelf();
+  if (confirmAction === "voice") removeVoices();
+  else removeFromShelf();
 });
 // "Cập nhật rồi xóa": chép highlight mới sang thư viện trước; chép không được thì không xóa
 $("confirm-sync").addEventListener("click", async () => {
@@ -244,7 +274,12 @@ async function start() {
   $("chapter-num").textContent = "Đang tải sách…";
   // Hỏi giọng VieNeu (MP3 đọc sẵn) trong lúc tải sách: không phải chờ thêm
   const vieneu = createVieneuSource(info.slug);
+  reader.vieneu = vieneu;
   const vieneuVoices = vieneu.load().catch(() => []);
+  vieneuVoices.then((list) => {
+    reader.vieneuVoices = list;
+    $("remove-voice").hidden = !list.length; // nút "Xóa giọng đọc" chỉ khi cuốn này có giọng đọc sẵn
+  });
   try {
     const res = await fetch(epubUrl(info));
     if (!res.ok) {

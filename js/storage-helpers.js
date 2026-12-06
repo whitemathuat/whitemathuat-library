@@ -49,11 +49,24 @@ export function storageRows(data) {
     if (!part || part.error) rows.push({ title, value: "—", meter: null, hint: part?.error ?? fallbackHint });
     else rows.push({ title, ...ok(part) });
   };
-  add("Sách EPUB · kho R2", data.r2, (p) => ({
+  // Kho R2 = sách EPUB + giọng đọc VieNeu đọc sẵn (DECISIONS 42): một dòng tổng có thanh, rồi hai phần của nó.
+  add("Kho R2 · tổng", data.r2, (p) => ({
     value: `${formatBytes(p.bytes)} / ${formatBytes(R2_FREE_BYTES)}`,
     meter: meter(p.bytes, R2_FREE_BYTES),
-    hint: `${formatCount(p.books)} cuốn trên kệ. Xóa sách là kho nhẹ đi ngay. Tới ${formatBytes(R2_STOP_BYTES)} thì ngừng nhận sách mới để không bị tính tiền.`,
+    hint: `Sách EPUB và giọng đọc VieNeu (hai dòng dưới). Xóa là kho nhẹ đi ngay. Tới ${formatBytes(R2_STOP_BYTES)} thì ngừng nhận sách mới để không bị tính tiền.`,
   }), "Chưa đọc được kho R2.");
+  if (data.r2 && !data.r2.error) {
+    const audio = Number(data.r2.audioBytes) || 0;
+    rows.push({ title: "Sách EPUB", value: formatBytes(data.r2.bytes - audio), meter: null, hint: `${formatCount(data.r2.books)} cuốn trên kệ.` });
+    rows.push({
+      title: "Giọng đọc VieNeu",
+      value: formatBytes(audio),
+      meter: null,
+      hint: audio
+        ? `MP3 đọc sẵn của ${formatCount(data.r2.audioBooks)} cuốn (khoảng 22 MB mỗi giờ nghe). Bỏ bớt: trang đọc → “Xóa giọng đọc”.`
+        : "Chưa có cuốn nào có giọng đọc sẵn.",
+    });
+  }
   add("Kho GitHub", data.github, (p) => ({
     value: `${formatBytes(p.bytes)} / ${formatBytes(GITHUB_SOFT_BYTES)}`,
     meter: meter(p.bytes, GITHUB_SOFT_BYTES),

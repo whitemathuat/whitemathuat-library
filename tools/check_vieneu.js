@@ -156,8 +156,10 @@ async function checkServer(errors) {
   if (res.status !== 404) errors.push("/api/giong: trang chính phải tìm trong ngăn main/ (ở đây không có -> 404)");
   res = await call(q + "ch001.mp3", { base: "https://la.example.com/api/giong" });
   if (res.status !== 403) errors.push("/api/giong: địa chỉ lạ phải bị chặn");
+  res = await call(q + "ch001.mp3", { method: "PUT" });
+  if (res.status !== 405) errors.push("/api/giong: PUT phải bị chặn");
   res = await call(q + "ch001.mp3", { method: "POST" });
-  if (res.status !== 405) errors.push("/api/giong: POST phải bị chặn");
+  if (res.status !== 415) errors.push("/api/giong: POST không phải JSON phải bị chặn (xóa giọng đọc: tools/check_vieneu_delete.js)");
   res = await call(q + "ch001.mp3", { e: {} });
   if (res.status !== 503) errors.push("/api/giong: chưa gắn R2 phải báo 503");
   // Danh sách giọng của một cuốn (trang đọc hỏi lúc mở sách)
@@ -201,7 +203,7 @@ async function checkSource(errors) {
   const clock = { t: 1000 };
   const src = createVieneuSource("me-muoi", { fetchFn: giong.fetchFn, now: () => clock.t });
   const voices = await src.load();
-  if (!same(voices, [{ id: "vieneu:ngoc-huyen", label: "VieNeu · Ngọc Huyền (đọc sẵn)" }])) errors.push(`VieNeu trang đọc: danh sách giọng sai: ${JSON.stringify(voices)}`);
+  if (!same(voices, [{ id: "vieneu:ngoc-huyen", label: "Ngọc Huyền · VieNeu (đọc sẵn)", name: "Ngọc Huyền", bytes: 200 }])) errors.push(`VieNeu trang đọc: danh sách giọng sai: ${JSON.stringify(voices)}`);
   const ch0 = await src.chapter("vieneu:ngoc-huyen", 0, TITLE(0), READER_BOOK[0]);
   if (!ch0 || !ch0.url.includes("giong=ngoc-huyen&tep=ch001.mp3&v=") || !same(ch0.starts, STARTS)) errors.push(`VieNeu trang đọc: chương có MP3 phải sẵn sàng: ${JSON.stringify(ch0)}`);
   if (await src.chapter("vieneu:ngoc-huyen", 1, TITLE(1), READER_BOOK[1])) errors.push("VieNeu trang đọc: chương có chữ đã đổi (hash khác) phải là chưa sẵn sàng");

@@ -61,7 +61,13 @@ export async function checkStorage() {
   expect("dừng trước mức miễn phí", h.R2_STOP_BYTES < h.R2_FREE_BYTES, true);
 
   // Máy chủ: đủ ba kho
-  const r2 = fakeR2({ "dev/a.epub": new Uint8Array(1000), "main/b.epub": new Uint8Array(3000) });
+  // EPUB hai nhánh + giọng đọc VieNeu (DECISIONS 42): 2 cuốn trên dev (một cuốn 2 giọng), 1 cuốn trên main
+  const r2 = fakeR2({
+    "dev/a.epub": new Uint8Array(1000), "main/b.epub": new Uint8Array(3000),
+    "dev/giong/a/ngoc-huyen/ch001.mp3": new Uint8Array(2_000_000), "dev/giong/a/ngoc-huyen/manifest.json": new Uint8Array(500),
+    "dev/giong/a/binh-an/ch001.mp3": new Uint8Array(1_000_000), "dev/giong/c/ngoc-huyen/ch002.mp3": new Uint8Array(500_000),
+    "main/giong/b/ngoc-huyen/ch001.mp3": new Uint8Array(1_500_000),
+  });
   const env = { GITHUB_TOKEN: "t", SACH_EPUB: r2, VI_TRI: fakeKv({
     // Hai cuốn đếm Azure tháng này, một dòng tháng trước (không tính), một dòng kiểu cũ chưa có azure
     "pos:a": JSON.stringify({ chapter: 1, para: 2, at: 1, azure: { month: "2026-12", chars: 30000, last: "abc123" } }),
@@ -75,7 +81,7 @@ export async function checkStorage() {
   const res = await handleStorage(new Request(DEV), env, gh.fetchFn, NOW);
   const data = await res.json();
   expect("máy chủ trả được", res.status, 200);
-  expect("R2: cộng cả hai nhánh, đếm sách nhánh đang xem", data.r2, { bytes: 4000, count: 2, books: 1 });
+  expect("R2: cộng cả hai nhánh (EPUB + giọng đọc), đếm sách nhánh đang xem", data.r2, { bytes: 5_004_500, count: 7, audioBytes: 5_000_500, audioCount: 5, books: 1, audioBooks: 2 });
   expect("GitHub: cỡ kho, số file, file nặng nhất", data.github, { bytes: 2048 * 1024, files: 2, biggest: { path: "dang-doc/me-muoi/book.epub", bytes: 934565 } });
   expect("GitHub: hỏi cây của nhánh dev", gh.calls.includes("/git/trees/dev?recursive=1"), true);
   expect("KV: chỉ đếm chỗ nghe", data.kv, { positions: 4 });
@@ -94,18 +100,22 @@ export async function checkStorage() {
 
   // Các dòng ở trang Cài đặt
   const rows = h.storageRows(data);
-  expect("7 dòng", rows.map((r) => r.title), ["Sách EPUB · kho R2", "Kho GitHub", "Website · Cloudflare", "Nhớ chỗ nghe · KV", "Giọng đọc · Azure", "Giọng Google · Chirp 3 HD", "Giọng Google · WaveNet"]);
-  expect("dòng R2", rows[0].value, "4 KB / 10 GB");
-  expect("dòng R2 có số cuốn", rows[0].hint.startsWith("1 cuốn trên kệ"), true);
-  expect("dòng website", rows[2].value, "2 / 20.000 file");
-  expect("dòng KV không có thanh", rows[3].meter, null);
-  expect("dòng Azure", rows[4].value, "khoảng 42.345 / 500.000 ký tự");
-  expect("dòng Azure có thanh", rows[4].meter?.percent, 8);
-  expect("dòng Azure ghi tháng", rows[4].hint.includes("tháng 12/2026"), true);
-  expect("dòng Google Chirp", rows[5].value, "1.200 / 1.000.000 ký tự");
-  expect("dòng Google nói dừng ở 90%", rows[5].hint.includes("900.000"), true);
-  expect("mức miễn phí Azure ở hai file bằng nhau", rows[4].value.endsWith(`${h.formatCount(AZURE_FREE)} ký tự`), true);
+  expect("9 dòng", rows.map((r) => r.title), ["Kho R2 · tổng", "Sách EPUB", "Giọng đọc VieNeu", "Kho GitHub", "Website · Cloudflare", "Nhớ chỗ nghe · KV", "Giọng đọc · Azure", "Giọng Google · Chirp 3 HD", "Giọng Google · WaveNet"]);
+  expect("dòng R2 tổng = EPUB + giọng đọc", rows[0].value, "5 MB / 10 GB");
+  expect("dòng R2 tổng có thanh", rows[0].meter?.ratio > 0, true);
+  expect("dòng EPUB", [rows[1].value, rows[1].hint, rows[1].meter], ["4 KB", "1 cuốn trên kệ.", null]);
+  expect("dòng giọng đọc VieNeu", [rows[2].value, rows[2].hint.startsWith("MP3 đọc sẵn của 2 cuốn"), rows[2].meter], ["5 MB", true, null]);
+  expect("chưa có giọng đọc", h.storageRows({ r2: { bytes: 1000, books: 1, audioBytes: 0, audioBooks: 0 } })[2].value, "0 MB");
+  expect("dòng website", rows[4].value, "2 / 20.000 file");
+  expect("dòng KV không có thanh", rows[5].meter, null);
+  expect("dòng Azure", rows[6].value, "khoảng 42.345 / 500.000 ký tự");
+  expect("dòng Azure có thanh", rows[6].meter?.percent, 8);
+  expect("dòng Azure ghi tháng", rows[6].hint.includes("tháng 12/2026"), true);
+  expect("dòng Google Chirp", rows[7].value, "1.200 / 1.000.000 ký tự");
+  expect("dòng Google nói dừng ở 90%", rows[7].hint.includes("900.000"), true);
+  expect("mức miễn phí Azure ở hai file bằng nhau", rows[6].value.endsWith(`${h.formatCount(AZURE_FREE)} ký tự`), true);
   expect("chưa gắn KV: một dòng Google báo lỗi", h.storageRows(bare).map((r) => r.title).slice(4), ["Giọng đọc · Azure", "Giọng Google"]);
+  expect("chưa gắn R2: chỉ một dòng R2 báo lỗi", h.storageRows(bare)[0].title, "Kho R2 · tổng");
   const bareRows = h.storageRows(bare);
   expect("dòng lỗi hiện lời giải thích", bareRows[0].hint, bare.r2.error);
   expect("dòng lỗi không có thanh", bareRows[0].meter, null);

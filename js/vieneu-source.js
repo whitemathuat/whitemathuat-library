@@ -27,7 +27,7 @@ export function createVieneuSource(slug, { fetchFn = (...a) => fetch(...a), hash
   }
 
   return {
-    // Các giọng VieNeu của cuốn này: [{ id: "vieneu:ngoc-huyen", label }]. Lỗi / chưa có / mở từ máy -> [].
+    // Các giọng VieNeu của cuốn này: [{ id: "vieneu:ngoc-huyen", label, name, bytes }] (bytes = cỡ các MP3). Lỗi / chưa có / mở từ máy -> [].
     async load() {
       let ids = [];
       try {
@@ -42,9 +42,16 @@ export function createVieneuSource(slug, { fetchFn = (...a) => fetch(...a), hash
       for (const { id, manifest } of found) {
         if (!manifest || !manifest.chapters.length) continue;
         books.set(VIENEU_PREFIX + id, { id, manifest, at: now() });
-        list.push({ id: VIENEU_PREFIX + id, label: vieneuLabel(manifest.voice.name || id) });
+        const bytes = manifest.chapters.reduce((sum, c) => sum + (Number(c.bytes) || 0), 0);
+        list.push({ id: VIENEU_PREFIX + id, label: vieneuLabel(manifest.voice.name || id), name: manifest.voice.name || id, bytes });
       }
       return list;
+    },
+
+    // Giọng đọc vừa bị xóa trên máy chủ: quên hết, mọi chương coi như "chưa có".
+    forget() {
+      books.clear();
+      hashes.clear();
     },
 
     // Chương n (đếm từ 0) của giọng `voice` đã sẵn sàng chưa. title + paragraphs = đúng như trang hiện.

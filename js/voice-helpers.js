@@ -41,7 +41,8 @@ export const findVoice = (id) => VOICES.find((v) => v.id === id) ?? null;
 // (manifest.json trong R2). Mã giọng trên trang = "vieneu:<tên giọng không dấu>", ví dụ "vieneu:ngoc-huyen".
 export const VIENEU_PREFIX = "vieneu:";
 export const isVieneuVoice = (id) => /^vieneu:[a-z0-9]+(-[a-z0-9]+)*$/.test(String(id ?? ""));
-export const vieneuLabel = (name) => `VieNeu · ${name} (đọc sẵn)`;
+// Tên giọng đứng trước (như "HoàiMy · nữ"): trên điện thoại nút giọng hẹp, chữ bị cắt vẫn đọc được tên.
+export const vieneuLabel = (name) => `${name} · VieNeu (đọc sẵn)`;
 // Tên ngắn của một giọng để viết trong câu nhắc: "HoàiMy · nữ" -> "HoàiMy"
 export const shortVoiceName = (id) => (findVoice(id)?.label ?? String(id ?? "")).split(" · ")[0];
 
@@ -159,6 +160,13 @@ export function paraAtTime(chunk, t, duration) {
 
 // Thời gian còn lại ước chừng (phút) từ số chữ chưa đọc; ~15 ký tự mỗi giây ở tốc độ 1×.
 export const minutesLeft = (chars, rate = 1) => Math.max(0, Math.round(chars / 15 / rate / 60));
+// Chữ "còn … phút" dưới thanh tiến độ. seconds = giây còn lại (đã tính tốc độ); exact = giây thật của MP3
+// (giọng VieNeu), không thì là ước chừng ("≈"). Dưới 1 phút -> "còn dưới 1 phút" (không ghi "còn 0 phút").
+export function timeLeftText(seconds, exact = false) {
+  const s = Math.max(0, Number(seconds) || 0);
+  if (s < 60) return "còn dưới 1 phút";
+  return `còn ${exact ? "" : "≈ "}${Math.round(s / 60)} phút`;
+}
 
 // Một file MP3 im lặng (frames khung, mỗi khung ~26 ms): dùng để "mở khóa" âm thanh trên iPhone
 // ngay lúc bấm nút, và làm tiếng giả khi chạy thử trên máy.
