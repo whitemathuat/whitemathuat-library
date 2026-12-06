@@ -1,0 +1,59 @@
+// Phát MP3 giọng VieNeu "đọc sẵn" từ kho R2 (DECISIONS 40). Nằm sau cổng mật khẩu như mọi trang.
+//   GET /api/giong?sach=<slug>&giong=<giọng>&tep=manifest.json  -> danh sách chương + giây bắt đầu từng đoạn
+//   GET /api/giong?sach=<slug>&giong=<giọng>&tep=ch001.mp3      -> MP3 của chương 1
+// Hỗ trợ "Range" (trình duyệt xin từng khúc file khi tua / bấm vào một đoạn): trả 206 + Content-Range.
+// File nằm ở "<nhánh>/giong/<slug>/<giọng>/<tệp>" (làm trên máy tính bằng tools/vieneu/make_audio.py).
+
+import { UserError, json, branchForHost, checkSlug } from "./save-book.js";
+import { epubBucket } from "./epub-store.js";
+import { audioKey, isAudioFile, parseRange, MANIFEST_FILE } from "../../js/vieneu-helpers.js";
+
+export async function handleGiong(request, env) {
+  try {
+    const url = new URL(request.url);
+    const branch = branchForHost(url.host);
+    if (!branch) throw new UserError("Chỉ nghe được trên trang web chính hoặc bản thử dev", 403);
+    if (request.method !== "GET" && request.method !== "HEAD") throw new UserError("Cách gọi không được hỗ trợ", 405);
+    const slug = checkSlug({ slug: url.searchParams.get("sach") });
+    const voice = url.searchParams.get("giong") ?? "";
+    const file = url.searchParams.get("tep") ?? "";
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(voice) || !isAudioFile(file)) throw new UserError("Tên giọng hoặc tên file không hợp lệ", 400);
+
+    const bucket = epubBucket(env);
+    const key = audioKey(branch, slug, voice, file);
+    const info = await bucket.head(key);
+    if (!info) throw new UserError("Chưa có giọng đọc sẵn này cho cuốn sách (hoặc đã bị xóa)", 404);
+
+    const isManifest = file === MANIFEST_FILE;
+    const headers = {
+      "Content-Type": isManifest ? "application/json; charset=utf-8" : "audio/mpeg",
+      "Accept-Ranges": "bytes",
+      // manifest đổi mỗi khi làm xong thêm chương -> luôn hỏi lại; MP3 giữ 1 tuần (bước 3 thêm &v=<hash> khi file đổi)
+      "Cache-Control": isManifest ? "no-cache" : "private, max-age=604800",
+    };
+    const range = isManifest ? null : parseRange(request.headers.get("Range"), info.size);
+    if (range === "bad") {
+      return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${info.size}` } });
+    }
+    if (request.method === "HEAD") {
+      return new Response(null, { headers: { ...headers, "Content-Length": String(info.size) } });
+    }
+    if (!range) {
+      const obj = await bucket.get(key);
+      if (!obj) throw new UserError("File vừa bị xóa", 404);
+      return new Response(obj.body, { headers: { ...headers, "Content-Length": String(info.size) } });
+    }
+    const obj = await bucket.get(key, { range });
+    if (!obj) throw new UserError("File vừa bị xóa", 404);
+    const end = range.offset + range.length - 1;
+    return new Response(obj.body, {
+      status: 206,
+      headers: { ...headers, "Content-Length": String(range.length), "Content-Range": `bytes ${range.offset}-${end}/${info.size}` },
+    });
+  } catch (e) {
+    if (e instanceof UserError) return json({ ok: false, message: e.message }, e.status);
+    return json({ ok: false, message: "Lỗi không mong đợi khi lấy giọng đọc" }, 500);
+  }
+}
+
+export const onRequest = (context) => handleGiong(context.request, context.env);

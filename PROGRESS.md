@@ -2,7 +2,7 @@
 
 Short status page: rewrite it, do not append a diary. Verification details go in commit messages.
 
-## Where we are (2026-12-06, VieNeu step 1 done)
+## Where we are (2026-12-06, VieNeu step 2 done)
 - Live at https://whitemathuat-library.pages.dev (= `main`). Daily work on branch `dev`; it goes live only with `/len-mang`. Not online yet: `git log online..HEAD --oneline`.
 - Generator is JavaScript (DECISIONS 4): `npm run parse`, `npm run covers`, `npm run build`, `npm run check`.
 - Done on `dev`, checked by machine, mostly NOT yet tried by the user online:
@@ -20,8 +20,8 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 
 ## VieNeu-TTS (free Vietnamese voice, pre-made MP3s): 4-step plan OK'd 2026-12-06
 1. DONE (DECISIONS 39): installed on this PC (`C:\Users\Admin\Tools\vieneu`, `tools/vieneu/README.md`), samples in `C:\Users\Admin\Music\vieneu-nghe-thu\` (6 voices + 2 int8). Speed: int8 ≈ 7 h, fp32 ≈ 10 h of PC time per 10-hour book. Default voice Ngọc Huyền. User: listen to the samples, say if another voice or int8 sounds worse.
-2. Script: one shelf EPUB → one MP3 per chapter + JSON of paragraph start seconds → upload to R2 (run on this PC overnight, int8; Kaggle notebook only if too slow).
-3. Reader: voice "VieNeu (đọc sẵn)" plays those MP3s; tap a paragraph = seek; lock screen + saved position keep working.
+2. DONE (DECISIONS 40): `tools/vieneu/make_audio.py` → R2 `dev/giong/me-muoi/ngoc-huyen/` (`manifest.json` + MP3 per chapter), served by `/api/giong` (Range). Uploaded: me-muoi reader chapters 2–3 (chapter 1 = empty cover page, no MP3): "Giới thiệu" 4.8 min / 1.7 MB, "Chương 1" 6.8 min / 2.5 MB, int8 ran ×1.7–1.9 real time. Whole book: double-click `tools/vieneu/doc-ca-cuon.cmd` (≈ 5 h, resumable, uploads each chapter). `/api/giong` not yet tried on Cloudflare (needs a dev deploy = a push to `dev`).
+3. Reader: voice "VieNeu (đọc sẵn)" plays those MP3s via `/api/giong?sach=&giong=ngoc-huyen&tep=` (manifest first; chapters missing from the manifest = not ready / stale when `chapterHash` differs); tap a paragraph = `currentTime = starts[i]`, highlight via `paraAtSecond`; lock screen + saved position keep working.
 4. "Xóa giọng đọc" button, MP3s deleted with the book, "x / 10 GB" line on Cài đặt.
 
 ## Next steps

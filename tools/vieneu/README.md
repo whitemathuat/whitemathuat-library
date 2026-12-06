@@ -1,6 +1,13 @@
-# VieNeu-TTS on this PC (DECISIONS 39)
+# VieNeu-TTS on this PC (DECISIONS 39, 40)
 
-Free Vietnamese voice that runs on the computer (CPU), used to make MP3s ahead of time. Nothing here runs on Cloudflare and nothing is part of `npm run check`.
+Free Vietnamese voice that runs on the computer (CPU), used to make MP3s ahead of time. Nothing here runs on Cloudflare. `npm run check` tests only the parts that need no Python (`plan.js`, `/api/giong`) via `tools/check_vieneu.js`.
+
+**Whole book in one click:** double-click `tools/vieneu/doc-ca-cuon.cmd`, press Enter (= `me-muoi`, or type another shelf folder name); it runs minimized, keeps the PC awake, uploads each chapter to R2 when done, and can be closed and restarted any time (finished chapters are skipped). Log: `C:\Users\Admin\Tools\vieneu\out\<slug>\nhat-ky.txt`.
+
+## Make audio for a shelf book (`make_audio.py`)
+- `C:\Users\Admin\Tools\vieneu\venv\Scripts\python.exe tools/vieneu/make_audio.py me-muoi --chapters 1-3` (chapters counted from 1 like "Chương 1 / 90" on the reader; no `--chapters` = whole book). Options: `--voice "Ngọc Huyền"`, `--fp32` (default int8), `--branch main|dev` (default: where the EPUB is, main first), `--no-upload`, or a local `.epub` path with `--slug` + `--branch`.
+- Steps: EPUB from R2 (`wrangler r2 object get`, read-only) → `node tools/vieneu/plan.js plan` (same chapter/paragraph code as the reader, so paragraph i = `data-i`) → one MP3 per chapter + `chNNN.json` (paragraph start seconds) in `C:\Users\Admin\Tools\vieneu\out\<slug>\<voice-id>\` → `plan.js manifest` → upload MP3s, then `manifest.json` (`wrangler r2 object put --remote`). `uploaded.json` remembers what was sent.
+- R2 keys: `<branch>/giong/<slug>/<voice-id>/ch001.mp3` + `manifest.json` (bucket `doc-gay-epub`), served by `/api/giong`.
 
 ## Where things are (all OUTSIDE the repo, never committed)
 - `C:\Users\Admin\Tools\vieneu\python312\` : Python 3.12.10 from python.org (signed installer, no PATH change, no `py` launcher).

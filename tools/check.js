@@ -26,6 +26,7 @@
 // 21. Giọng Google dự phòng: máy chủ với Google + KV giả (đếm chữ, dừng ở 90%, cắt ≤ 4800 byte),
 //     trình phát tự đổi sang Google khi Azure hết lượt (tools/check_google_tts.js).
 // 22. Đếm ước chừng lượt Azure: sổ tạm trong máy, gửi kèm chỗ nghe, máy chủ không cộng hai lần, dòng nhắc 80% (tools/check_usage.js).
+// 23. Giọng VieNeu đọc sẵn: chia đoạn đúng như trang đọc, giây bắt đầu từng đoạn, manifest, máy chủ /api/giong (Range) (tools/check_vieneu.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -52,6 +53,7 @@ import { checkPhim } from "./check_phim.js";
 import { checkStorage } from "./check_storage.js";
 import { checkHighlight } from "./check_highlight.js";
 import { checkEpubLibrary } from "./check_epub_library.js";
+import { checkVieneu } from "./check_vieneu.js";
 import { cleanEpubNotes } from "../js/epub-notes.js";
 
 const errors = [];
@@ -196,6 +198,7 @@ errors.push(...(await checkPosition()));
 errors.push(...(await checkStorage()));
 errors.push(...(await checkHighlight()));
 errors.push(...(await checkEpubLibrary()));
+errors.push(...(await checkVieneu()));
 
 if (errors.length) {
   console.log(`CÓ ${errors.length} LỖI:`);
