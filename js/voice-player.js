@@ -60,7 +60,12 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     token: 0, // tăng mỗi lần đổi khúc: bỏ qua kết quả tải về muộn của lần trước
     startPara: null, // đoạn sẽ nghe khi trang hiện xong chương được chọn (goTo)
   };
-  const AHEAD = 2; // số khúc tải trước
+  const AHEAD = 2; // số khúc tải trước (giọng Azure: miễn phí theo lượt, tải sớm cho liền mạch)
+  // Giọng Google tính tiền theo từng chữ đã đọc, kể cả khúc tải trước mà không nghe tới.
+  // Nên chỉ tải trước 1 khúc, và chỉ khi khúc đang nghe còn khoảng GOOGLE_LEAD giây.
+  const GOOGLE_LEAD = 30;
+  let waitPrefetch = false; // đang chờ tới gần cuối khúc mới tải trước (giọng Google)
+  const isGoogle = () => findVoice(activeVoice())?.provider === "google";
   const cache = new Map(); // "giọng\nchữ" -> Promise<object URL>
   const ready = new Set(); // các khúc đã tải xong (chuyển sang không phải chờ mạng)
   const silent = URL.createObjectURL(new Blob([silentMp3(4)], { type: "audio/mpeg" }));
@@ -132,8 +137,9 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
   // Tải trước AHEAD khúc kế tiếp (thêm khúc đầu chương sau nếu chương sắp hết) và dọn bộ nhớ.
   async function prefetch() {
     const { chunks, k, chapter } = st;
-    const next = chunks.slice(k + 1, k + 1 + AHEAD);
-    if (next.length < AHEAD) {
+    const ahead = isGoogle() ? 1 : AHEAD;
+    const next = chunks.slice(k + 1, k + 1 + ahead);
+    if (next.length < ahead) {
       const first = await firstChunkOf(chapter + 1).catch(() => null);
       if (first) next.push(first);
     }
@@ -199,6 +205,7 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     const token = ++st.token;
     const chunk = st.chunks[k];
     st.k = k;
+    waitPrefetch = false;
     setPara(chunk.parts[0].i);
     setState({ loading: true });
     let url;
@@ -225,7 +232,9 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     }
     setState({ loading: false });
     if (st.want) await audio.play().catch(() => setState({ want: false }));
-    prefetch();
+    if (token !== st.token) return;
+    if (isGoogle()) waitPrefetch = true; // tải trước khi gần hết khúc (xem "timeupdate")
+    else prefetch();
   }
 
   // Bắt đầu nghe chương hiện tại từ đoạn `from`.
@@ -275,7 +284,13 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     else finishChapter();
   });
   audio.addEventListener("timeupdate", () => {
-    if (current() && !st.loading && audio.duration) setPara(paraAtTime(st.inAudio, audio.currentTime, audio.duration));
+    if (!current() || st.loading || !audio.duration) return;
+    setPara(paraAtTime(st.inAudio, audio.currentTime, audio.duration));
+    // Giọng Google: còn khoảng GOOGLE_LEAD giây nghe thật (tính cả tốc độ) mới tải khúc sau
+    if (waitPrefetch && st.want && (audio.duration - audio.currentTime) / st.rate <= GOOGLE_LEAD) {
+      waitPrefetch = false;
+      prefetch();
+    }
   });
   audio.addEventListener("pause", () => {
     // Tạm dừng từ ngoài (tai nghe, cuộc gọi...): nút trên trang đổi theo

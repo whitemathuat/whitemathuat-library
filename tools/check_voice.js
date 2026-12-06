@@ -395,6 +395,41 @@ async function checkMedia(errors) {
   }
 }
 
+// Giọng Google tính tiền từng chữ: chỉ tải trước 1 khúc, và chỉ khi khúc đang nghe còn ~30 giây.
+async function checkGoogleThrift(errors) {
+  const expect = (name, got, want) => {
+    if (JSON.stringify(got) !== JSON.stringify(want)) errors.push(`Trình phát (giọng Google), ${name}: ra ${JSON.stringify(got)}, cần ${JSON.stringify(want)}`);
+  };
+  const book = [Array.from({ length: 5 }, (_, i) => ({ text: `Đoạn ${i}. ` + "Mưa rơi trên mái ngói cũ, gió lật những tán bàng. ".repeat(8) }))];
+  const audio = new FakeAudio();
+  const asked = [];
+  const fetchAudio = (text) => (asked.push(text), Promise.resolve(`blob:thu/${asked.length}`));
+  const host = { chapterCount: () => 1, chapterTitle: () => "", paragraphs: async () => book[0], showChapter: async () => {} };
+  const player = createPlayer({ audio, host, fetchAudio, voice: "vi-VN-Chirp3-HD-Aoede", events: { onPara() {}, onState() {}, onMessage() {} } });
+  const tick = async (t) => {
+    audio.duration = 100;
+    audio.currentTime = t;
+    audio.dispatchEvent(new Event("timeupdate"));
+    await settle();
+  };
+  player.playFrom(0);
+  await settle();
+  expect("bấm nghe: chỉ đọc khúc đầu", asked.length, 1);
+  await tick(50);
+  expect("còn 50 giây: chưa tải trước", asked.length, 1);
+  await tick(75);
+  expect("còn 25 giây: tải trước 1 khúc", asked.length, 2);
+  await tick(90);
+  expect("không tải thêm khúc thứ hai", asked.length, 2);
+  audio.finish();
+  await settle();
+  await tick(10);
+  expect("sang khúc sau: chưa tải khúc kế ngay", asked.length, 2);
+  player.toggle(); // dừng giữa khúc: không tải gì thêm
+  await tick(95);
+  expect("đã dừng: không tải trước", asked.length, 2);
+}
+
 export async function checkVoice() {
   const errors = [];
   try {
@@ -402,6 +437,7 @@ export async function checkVoice() {
     await checkServer(errors);
     checkPage(errors);
     await checkEngine(errors);
+    await checkGoogleThrift(errors);
     await checkMedia(errors);
   } catch (e) {
     errors.push(`Kiểm tra giọng đọc bị lỗi: ${e.stack}`);
