@@ -2,7 +2,7 @@
 
 Short status page: rewrite it, do not append a diary. Verification details go in commit messages.
 
-## Where we are (2026-12-06)
+## Where we are (2026-12-06, VieNeu step 1 done)
 - Live at https://whitemathuat-library.pages.dev (= `main`). Daily work on branch `dev`; it goes live only with `/len-mang`. Not online yet: `git log online..HEAD --oneline`.
 - Generator is JavaScript (DECISIONS 4): `npm run parse`, `npm run covers`, `npm run build`, `npm run check`.
 - Done on `dev`, checked by machine, mostly NOT yet tried by the user online:
@@ -17,6 +17,12 @@ Short status page: rewrite it, do not append a diary. Verification details go in
 - Production AND Preview have `AZURE_SPEECH_KEY` (secret), `AZURE_SPEECH_REGION = southeastasia`, KV `VI_TRI`, R2 `SACH_EPUB`. The user heard the Azure voice on the dev preview (book `me-muoi`).
 - Voices for Vietnamese books: HoàiMy, NamMinh (Azure's only 2 native vi-VN voices) + Emma and Evelyn "Multilingual" (English voices told to read Vietnamese, slight accent; user picked them, DECISIONS 33). Emma/Evelyn not yet heard in the app.
 - **Google voices (DECISIONS 35, 37)**: 7 voices on `dev` (Chirp 3 HD Aoede, Callirrhoe, Leda, Vindemiatrix, Charon + WaveNet A, B). Secret `GOOGLE_TTS_KEY` is on Cloudflare Production AND Preview (checked 2026-12-06), dev preview redeployed. Not yet heard by the user; 1 USD budget alert = user's job on Google Cloud. Since DECISIONS 38 a Google voice prefetches only 1 chunk, ~30 s before the current one ends (trying a voice now costs ~120–400 chars, not ~1,000).
+
+## VieNeu-TTS (free Vietnamese voice, pre-made MP3s): 4-step plan OK'd 2026-12-06
+1. DONE (DECISIONS 39): installed on this PC (`C:\Users\Admin\Tools\vieneu`, `tools/vieneu/README.md`), samples in `C:\Users\Admin\Music\vieneu-nghe-thu\` (6 voices + 2 int8). Speed: int8 ≈ 7 h, fp32 ≈ 10 h of PC time per 10-hour book. Default voice Ngọc Huyền. User: listen to the samples, say if another voice or int8 sounds worse.
+2. Script: one shelf EPUB → one MP3 per chapter + JSON of paragraph start seconds → upload to R2 (run on this PC overnight, int8; Kaggle notebook only if too slow).
+3. Reader: voice "VieNeu (đọc sẵn)" plays those MP3s; tap a paragraph = seek; lock screen + saved position keep working.
+4. "Xóa giọng đọc" button, MP3s deleted with the book, "x / 10 GB" line on Cài đặt.
 
 ## Next steps
 0. User tries the new speed box on the reader (DECISIONS 34: − / + by 0.05, quick 0.9–1.5). User tries Emma + Evelyn in the reader's voice menu.
