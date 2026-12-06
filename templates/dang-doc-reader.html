@@ -119,6 +119,8 @@
 
     <!-- Trình phát giọng đọc (js/voice-ui.js + js/voice-player.js). Máy tính: dính ở đáy cột chữ; điện thoại: thanh dưới cùng màn hình -->
     <section class="player" id="player" aria-label="Trình phát">
+      <!-- Bạn tự trượt đi chỗ khác lúc đang nghe: nút nổi ngay trên thanh phát để quay về đoạn đang đọc (js/follow-reading.js) -->
+      <button type="button" class="pl-follow" id="pl-follow" data-dir="down" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>Về chỗ đang đọc</button>
       <div class="pl-progress">
         <div class="pl-bar"><span id="pl-bar"></span></div>
         <div class="pl-meta"><span id="pl-pos">Đoạn 1</span><span id="pl-left"></span></div>

@@ -1,6 +1,6 @@
 // Nối trình phát (js/voice-player.js) với các nút trên trang đọc (#player trong templates/dang-doc-reader.html):
 // phát/dừng, lùi/tới 15 giây, tốc độ, giọng, chương trước/sau, mục lục, bấm vào đoạn để nghe từ đó,
-// tô sáng đoạn đang đọc và giữ nó trong tầm nhìn.
+// tô sáng đoạn đang đọc; trang tự đi theo giọng đọc + nút "Về chỗ đang đọc" (js/follow-reading.js, DECISIONS 46).
 // Giọng (theo ngôn ngữ sách) và tốc độ được nhớ trong trình duyệt này (localStorage).
 // Màn hình khóa (bước C): js/voice-media.js. Nhớ chỗ nghe: trang đọc nhận hooks.onPosition(force)
 // mỗi khi đoạn đổi lúc đang nghe (force = false), khi dừng hoặc đổi chương (force = true).
@@ -8,6 +8,7 @@
 // giọng thường chọn gần nhất được nhớ riêng ("dang-doc:voice-tts:<ngôn ngữ>") để đọc chương chưa có MP3.
 import { createPlayer } from "./voice-player.js";
 import { setupMediaSession } from "./voice-media.js";
+import { setupFollow } from "./follow-reading.js";
 import { voicesFor, isVieneuVoice, SPEED_MIN, SPEED_MAX, SPEED_PRESETS, isSpeed, stepSpeed, speedLabel, timeLeftText } from "./voice-helpers.js";
 
 const $ = (id) => document.getElementById(id);
@@ -42,6 +43,7 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
   let shownChapter = null; // chương đang hiện (null = chưa hiện chương nào)
   let wasPlaying = false;
   let media = null; // màn hình khóa (tạo sau trình phát)
+  let follow = null; // trang đi theo giọng đọc (tạo sau trình phát)
 
   // Hiện tốc độ r trên nút, trong ô chọn, và đánh dấu nút nhanh trùng với nó
   function showSpeed(r) {
@@ -67,13 +69,7 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
     $("pl-left").textContent = total ? timeLeftText(seconds, Boolean(real)) : "";
   }
 
-  // Phần trên màn hình không bị thanh phát che (điện thoại: thanh ở dưới cùng)
-  function visibleBottom() {
-    const bar = $("player").getBoundingClientRect();
-    return getComputedStyle($("player")).position === "fixed" ? bar.top : innerHeight;
-  }
-
-  // Tô sáng đoạn i (-1 = tên chương), làm nhạt các đoạn đã nghe, cuộn tới nếu khuất.
+  // Tô sáng đoạn i (-1 = tên chương), làm nhạt các đoạn đã nghe, báo cho phần "đi theo" để trang trượt theo.
   function highlight(i) {
     current = Math.max(i, 0);
     let target = i < 0 ? $("chapter-title") : null;
@@ -84,10 +80,7 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
       el.classList.toggle("heard", n < i);
       if (n === i) target = el;
     }
-    if (target && player.state().playing) {
-      const box = target.getBoundingClientRect();
-      if (box.top < 60 || box.bottom > visibleBottom() - 10) target.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    follow?.paraChanged(target, i < 0 ? 0 : paras[i]?.text.length ?? 0);
     showProgress();
   }
 
@@ -115,6 +108,7 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
         if (playing && !loading) $("chapter").classList.add("listening"); // từ lúc thật sự có tiếng: hiện đoạn đang nghe
         $("player").classList.toggle("loading", loading && playing);
         $("pl-play").setAttribute("aria-label", playing ? "Tạm dừng" : "Phát");
+        follow?.stateChanged(playing, loading);
       },
       onMessage(text) {
         $("pl-msg").textContent = text;
@@ -124,6 +118,7 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
   });
 
   media = setupMediaSession({ info, host, player, paras: () => paras });
+  follow = setupFollow(player);
   // MP3 VieNeu vừa bắt đầu phát / vừa tua: cập nhật thanh tiến độ (trang + màn hình khóa) theo giây thật
   for (const type of ["playing", "seeked"]) {
     $("pl-audio").addEventListener(type, () => {
@@ -199,6 +194,7 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
   $("chapter-text").addEventListener("click", (e) => {
     const para = e.target.closest(".para");
     if (!para || e.target.closest(".mk") || !getSelection().isCollapsed) return;
+    follow.attach();
     player.playFrom(Number(para.dataset.i));
   });
 

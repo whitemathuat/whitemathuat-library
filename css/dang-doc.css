@@ -229,6 +229,15 @@
 .player.playing .pl-play .i-pause { display: block; }
 .player.loading .pl-play { animation: pl-wait 1.2s ease-in-out infinite; } /* đang chờ máy đọc: nút thở nhẹ */
 @keyframes pl-wait { 50% { opacity: .55; } }
+/* "Về chỗ đang đọc": viên thuốc vàng nổi giữa, ngay trên thanh phát; mũi tên quay lên khi đoạn đang đọc ở phía trên */
+.pl-follow { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 0 16px 0 12px; border: 0; border-radius: 99px; white-space: nowrap; background: var(--yellow); color: var(--ink) !important;
+  font: 500 14px var(--sans) !important; box-shadow: 0 4px 14px rgba(29, 53, 134, .25); animation: pl-follow-in .2s ease-out; }
+.pl-follow:hover { filter: brightness(1.04); }
+.pl-follow[hidden] { display: none; }
+.pl-follow svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.pl-follow[data-dir="up"] svg { transform: rotate(180deg); }
+@keyframes pl-follow-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 .pl-options { grid-area: options; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .pl-pill { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid rgba(251, 246, 234, .4); border-radius: 99px; background: transparent; font: 500 13px var(--sans); }
 .pl-pill:hover, .pl-voice:focus-within { border-color: var(--text); }

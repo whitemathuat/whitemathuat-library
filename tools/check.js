@@ -30,6 +30,7 @@
 //     trang đọc phát MP3 VieNeu, bấm đoạn = tua, chương chưa có -> giọng dự phòng, không đếm lượt Azure (tools/check_vieneu.js).
 // 24. Xóa giọng VieNeu với kho R2 giả: nhiều trang danh sách, chỉ đúng cuốn/nhánh, xóa cùng sách, "Xóa giọng đọc"
 //     chặn tên lạ, câu hỏi xác nhận, "còn dưới 1 phút" (tools/check_vieneu_delete.js).
+// 25. Trang đọc đi theo giọng đọc: cuộn tới đường 30%, đoạn dài trượt dần, nút "Về chỗ đang đọc" (tools/check_follow.js).
 // Kết thúc bằng "TẤT CẢ ĐỀU ỔN" hoặc danh sách lỗi (mã thoát 1).
 import fs from "node:fs";
 import path from "node:path";
@@ -58,6 +59,7 @@ import { checkHighlight } from "./check_highlight.js";
 import { checkEpubLibrary } from "./check_epub_library.js";
 import { checkVieneu } from "./check_vieneu.js";
 import { checkVieneuDelete } from "./check_vieneu_delete.js";
+import { checkFollow } from "./check_follow.js";
 import { cleanEpubNotes } from "../js/epub-notes.js";
 
 const errors = [];
@@ -204,6 +206,7 @@ errors.push(...(await checkHighlight()));
 errors.push(...(await checkEpubLibrary()));
 errors.push(...(await checkVieneu()));
 errors.push(...(await checkVieneuDelete()));
+errors.push(...checkFollow());
 
 if (errors.length) {
   console.log(`CÓ ${errors.length} LỖI:`);
