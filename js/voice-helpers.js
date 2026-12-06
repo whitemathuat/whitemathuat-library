@@ -77,6 +77,16 @@ export const stepSpeed = (rate, dir) => {
 // Chữ hiện trên nút: 1 -> "1.0×", 1.1 -> "1.1×", 1.15 -> "1.15×".
 export const speedLabel = (rate) => `${rate.toFixed(hundredths(rate) % 10 ? 2 : 1)}×`;
 
+// Cao độ giọng (giọng cao hơn / trầm hơn, DECISIONS 47): số nguyên từ PITCH_MIN đến PITCH_MAX,
+// mỗi nấc = 1 nửa cung (semitone). Chỉ giọng Azure và Google WaveNet đổi được; Google Chirp 3 HD
+// và VieNeu đọc sẵn thì không. Nhớ riêng từng giọng trong trình duyệt ("dang-doc:pitch:<giọng>").
+export const PITCH_MIN = -3;
+export const PITCH_MAX = 3;
+export const isPitch = (p) => Number.isInteger(p) && p >= PITCH_MIN && p <= PITCH_MAX;
+export const canPitch = (id) => { const v = findVoice(id); return Boolean(v) && (v.provider === "azure" || v.kind === "wavenet"); };
+// Chữ hiện trong ô: 0 -> "0", 2 -> "+2", -2 -> "−2"
+export const pitchLabel = (p) => (p > 0 ? `+${p}` : p < 0 ? `−${-p}` : "0");
+
 // Giới hạn chữ: máy chủ nhận tối đa MAX_TEXT ký tự mỗi lần (Azure cho tới ~10 phút âm thanh
 // mỗi lần, 3000 ký tự ≈ 3–4 phút: còn xa giới hạn). Trình phát chia khúc nhỏ hơn thế.
 export const MAX_TEXT = 3000;
@@ -92,10 +102,12 @@ export const escapeXml = (text) =>
 
 // Chữ SSML gửi cho Azure: giọng + chữ đã thoát ký tự đặc biệt.
 // Giọng đa ngôn ngữ: bọc chữ trong <lang> để Azure đọc đúng thứ tiếng (không tự đoán).
-export function buildSsml(text, voiceId) {
+// pitch ≠ 0: bọc thêm <prosody pitch="+2st"> (cao/trầm hơn bấy nhiêu nửa cung).
+export function buildSsml(text, voiceId, pitch = 0) {
   const locale = voiceId.split("-").slice(0, 2).join("-"); // "vi-VN-HoaiMyNeural" -> "vi-VN"
   const speak = findVoice(voiceId)?.speak;
-  const body = escapeXml(cleanText(text));
+  const plain = escapeXml(cleanText(text));
+  const body = pitch ? `<prosody pitch="${pitch > 0 ? "+" : ""}${pitch}st">${plain}</prosody>` : plain;
   return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}">` +
     `<voice name="${voiceId}">${speak ? `<lang xml:lang="${speak}">${body}</lang>` : body}</voice></speak>`;
 }

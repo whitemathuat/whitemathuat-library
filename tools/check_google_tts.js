@@ -120,6 +120,11 @@ async function checkServer(errors) {
   expect("đếm chữ Chirp", [kv.usage().chirp, kv.usage().wavenet, kv.usage().at], [text.length, 0, NOW]);
   await call({ text: "Hai.", voice: "vi-VN-Wavenet-B" }, { env: { GOOGLE_TTS_KEY: KEY, VI_TRI: kv } });
   expect("đếm chữ WaveNet riêng", [kv.usage().chirp, kv.usage().wavenet], [text.length, 4]);
+  // Cao độ (DECISIONS 47): WaveNet gửi audioConfig.pitch; Chirp không nhận pitch -> không gửi
+  const wn = await call({ text: "Ba.", voice: "vi-VN-Wavenet-A", pitch: 2 }, { env: { GOOGLE_TTS_KEY: KEY, VI_TRI: fakeKv() } });
+  expect("WaveNet gửi cao độ", wn.calls[0]?.body.audioConfig, { audioEncoding: "MP3", pitch: 2 });
+  const ch = await call({ ...good, pitch: 2 }, { env: { GOOGLE_TTS_KEY: KEY, VI_TRI: fakeKv() } });
+  expect("Chirp không gửi cao độ", [ch.status, ch.calls[0]?.body.audioConfig], [200, { audioEncoding: "MP3" }]);
 
   // Giọng Azure không đụng Google, không đụng sổ đếm
   kv = fakeKv();

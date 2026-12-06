@@ -430,6 +430,56 @@ async function checkGoogleThrift(errors) {
   expect("đã dừng: không tải trước", asked.length, 2);
 }
 
+// Cao độ giọng (DECISIONS 47): phần tính toán, máy chủ (SSML gửi Azure) và trình phát (đọc lại khi đổi).
+async function checkPitch(errors) {
+  const expect = (name, got, want) => {
+    if (JSON.stringify(got) !== JSON.stringify(want)) errors.push(`Cao độ giọng, ${name}: ra ${JSON.stringify(got)}, cần ${JSON.stringify(want)}`);
+  };
+  // Giọng nào đổi được, số nào hợp lệ, chữ hiện trên ô
+  expect("giọng đổi được", ["vi-VN-HoaiMyNeural", "en-US-EmmaMultilingualNeural", "vi-VN-Wavenet-A", "vi-VN-Chirp3-HD-Aoede", "vieneu:ngoc-huyen", "lạ"].map(v.canPitch), [true, true, true, false, false, false]);
+  expect("số hợp lệ", [0, 3, -3, 4, 1.5, "1", null].map(v.isPitch), [true, true, true, false, false, false, false]);
+  expect("chữ hiện", [0, 2, -2].map(v.pitchLabel), ["0", "+2", "−2"]);
+  // SSML: 0 = như cũ; khác 0 = bọc <prosody>, giọng đa ngôn ngữ thì nằm trong <lang>
+  expect("SSML cao độ 0 không đổi", v.buildSsml("Chào", "vi-VN-HoaiMyNeural", 0), v.buildSsml("Chào", "vi-VN-HoaiMyNeural"));
+  expect("SSML cao hơn", v.buildSsml("Chào", "vi-VN-HoaiMyNeural", 2).includes('<voice name="vi-VN-HoaiMyNeural"><prosody pitch="+2st">Chào</prosody></voice>'), true);
+  expect("SSML trầm hơn, giọng Tây", v.buildSsml("Chào", "en-US-EmmaMultilingualNeural", -1).includes('<lang xml:lang="vi-VN"><prosody pitch="-1st">Chào</prosody></lang>'), true);
+
+  // Máy chủ: gửi đúng cao độ cho Azure, từ chối số lạ
+  const good = { text: "Mưa.", voice: "vi-VN-NamMinhNeural" };
+  const ok = await call({ ...good, pitch: -2 });
+  expect("máy chủ gửi Azure", [ok.status, ok.calls[0]?.init.body], [200, v.buildSsml("Mưa.", "vi-VN-NamMinhNeural", -2)]);
+  for (const bad of [9, 1.5, "2"]) {
+    const r = await call({ ...good, pitch: bad });
+    expect(`máy chủ từ chối ${JSON.stringify(bad)}`, [r.status, r.data?.code, r.calls.length], [400, "input", 0]);
+  }
+
+  // Trình phát: hỏi máy đọc kèm cao độ của giọng; đổi cao độ lúc đang nghe -> đọc lại đoạn hiện tại
+  const book = [Array.from({ length: 3 }, (_, i) => ({ text: `Đoạn ${i}. ` + "Gió lật những tán bàng. ".repeat(20) }))];
+  const audio = new FakeAudio();
+  const asked = [];
+  const fetchAudio = (text, voice, pitch) => (asked.push([text.split(".")[0], voice, pitch]), Promise.resolve(`blob:thu/${asked.length}`));
+  const host = { chapterCount: () => 1, chapterTitle: () => "", paragraphs: async () => book[0], showChapter: async () => {} };
+  const saved = { "vi-VN-HoaiMyNeural": 1 };
+  const player = createPlayer({ audio, host, fetchAudio, voice: "vi-VN-HoaiMyNeural", pitchOf: (id) => saved[id] ?? 0, events: { onPara() {}, onState() {}, onMessage() {} } });
+  player.playFrom(1);
+  await settle();
+  expect("hỏi kèm cao độ đã nhớ", asked[0], ["Đoạn 1", "vi-VN-HoaiMyNeural", 1]);
+  saved["vi-VN-HoaiMyNeural"] = -2;
+  asked.length = 0;
+  player.pitchChanged();
+  await settle();
+  expect("đổi cao độ: đọc lại đoạn đang nghe", [asked[0], audio.paused, player.state().playing], [["Đoạn 1", "vi-VN-HoaiMyNeural", -2], false, true]);
+  // Giọng Chirp không đổi được: luôn gửi 0, bấm đổi cao độ không đọc lại
+  player.setVoice("vi-VN-Chirp3-HD-Aoede");
+  saved["vi-VN-Chirp3-HD-Aoede"] = 3;
+  await settle();
+  asked.length = 0;
+  player.pitchChanged();
+  await settle();
+  expect("giọng Chirp: không đọc lại", asked.length, 0);
+  player.toggle();
+}
+
 export async function checkVoice() {
   const errors = [];
   try {
@@ -438,6 +488,7 @@ export async function checkVoice() {
     checkPage(errors);
     await checkEngine(errors);
     await checkGoogleThrift(errors);
+    await checkPitch(errors);
     await checkMedia(errors);
   } catch (e) {
     errors.push(`Kiểm tra giọng đọc bị lỗi: ${e.stack}`);

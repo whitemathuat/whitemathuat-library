@@ -256,6 +256,10 @@
 .pl-presets button { flex: 1; min-height: 36px; padding: 0; border: 0; border-radius: 99px; background: rgba(29, 53, 134, .07); color: var(--ink) !important; font: 400 12px var(--mono) !important; }
 .pl-presets button:hover { background: rgba(29, 53, 134, .14); }
 .pl-presets button[aria-pressed="true"] { background: var(--navy); color: var(--text) !important; }
+/* Cao độ giọng (chỉ hiện với giọng đổi được: Azure, Google WaveNet) */
+.pl-pitch { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pl-pitch[hidden] { display: none; }
+.pl-box-label { margin: 0 0 6px; font: 400 12px var(--sans); color: var(--muted); text-align: center; }
 .pl-voice svg { flex: 0 0 16px; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .pl-voice select { min-width: 0; border: 0; background: transparent; font: 500 13px var(--sans) !important; outline: none; }
 .pl-voice option { color: var(--ink); background: var(--paper); }

@@ -2,6 +2,8 @@
 // phát/dừng, lùi/tới 15 giây, tốc độ, giọng, chương trước/sau, mục lục, bấm vào đoạn để nghe từ đó,
 // tô sáng đoạn đang đọc; trang tự đi theo giọng đọc + nút "Về chỗ đang đọc" (js/follow-reading.js, DECISIONS 46).
 // Giọng (theo ngôn ngữ sách) và tốc độ được nhớ trong trình duyệt này (localStorage).
+// Cao độ (giọng cao/trầm, DECISIONS 47): hàng thứ hai trong ô tốc độ, chỉ hiện với giọng Azure / Google WaveNet,
+// nhớ riêng từng giọng ("dang-doc:pitch:<giọng>").
 // Màn hình khóa (bước C): js/voice-media.js. Nhớ chỗ nghe: trang đọc nhận hooks.onPosition(force)
 // mỗi khi đoạn đổi lúc đang nghe (force = false), khi dừng hoặc đổi chương (force = true).
 // Giọng VieNeu đọc sẵn (DECISIONS 41): chỉ hiện trong danh sách khi cuốn này có manifest (js/vieneu-source.js);
@@ -9,7 +11,7 @@
 import { createPlayer } from "./voice-player.js";
 import { setupMediaSession } from "./voice-media.js";
 import { setupFollow } from "./follow-reading.js";
-import { voicesFor, isVieneuVoice, SPEED_MIN, SPEED_MAX, SPEED_PRESETS, isSpeed, stepSpeed, speedLabel, timeLeftText } from "./voice-helpers.js";
+import { voicesFor, isVieneuVoice, SPEED_MIN, SPEED_MAX, SPEED_PRESETS, isSpeed, stepSpeed, speedLabel, timeLeftText, PITCH_MIN, PITCH_MAX, isPitch, canPitch, pitchLabel } from "./voice-helpers.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -84,6 +86,29 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
     showProgress();
   }
 
+  // Cao độ đã nhớ của một giọng (chưa chỉnh -> 0)
+  function pitchOf(id) {
+    const p = Number(localStorage.getItem(`dang-doc:pitch:${id}`) ?? 0);
+    return isPitch(p) ? p : 0;
+  }
+  // Hàng "Giọng cao / trầm": chỉ hiện khi giọng đang chọn đổi được cao độ
+  function showPitch() {
+    const id = player.state().voice;
+    const p = pitchOf(id);
+    $("pl-pitch").hidden = !canPitch(id);
+    $("pl-pitch-now").textContent = pitchLabel(p);
+    $("pl-lower").disabled = p <= PITCH_MIN;
+    $("pl-higher").disabled = p >= PITCH_MAX;
+  }
+  function stepPitch(dir) {
+    const id = player.state().voice;
+    const p = Math.min(PITCH_MAX, Math.max(PITCH_MIN, pitchOf(id) + dir));
+    if (p) localStorage.setItem(`dang-doc:pitch:${id}`, String(p));
+    else localStorage.removeItem(`dang-doc:pitch:${id}`);
+    showPitch();
+    player.pitchChanged(); // đang nghe: đọc lại từ đoạn hiện tại với cao độ mới
+  }
+
   const player = createPlayer({
     audio: $("pl-audio"),
     host,
@@ -91,6 +116,7 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
     fallback,
     vieneu: vieneu?.source ?? null,
     rate,
+    pitchOf,
     events: {
       onPara(i) {
         highlight(i);
@@ -156,6 +182,9 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
     $("pl-presets").append(b);
   }
   showSpeed(rate);
+  showPitch();
+  $("pl-lower").addEventListener("click", () => stepPitch(-1));
+  $("pl-higher").addEventListener("click", () => stepPitch(1));
   $("pl-speed").addEventListener("click", () => openSpeed(speedBox.hidden));
   $("pl-slower").addEventListener("click", () => setSpeed(stepSpeed(player.state().rate, -1)));
   $("pl-faster").addEventListener("click", () => setSpeed(stepSpeed(player.state().rate, 1)));
@@ -169,6 +198,7 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
     localStorage.setItem(voiceKey, select.value);
     if (!isVieneuVoice(select.value)) localStorage.setItem(ttsKey, select.value); // giọng dự phòng cho chương chưa có MP3
     player.setVoice(select.value);
+    showPitch();
   });
   // "Chương": mở mục lục và cuộn tới chương đang nghe
   $("pl-chapters").addEventListener("click", () => {
@@ -204,6 +234,7 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
     setLanguage(lang) {
       const { chosen, fallback } = fillVoices(lang);
       player.setVoice(chosen, fallback);
+      showPitch();
     },
     // Giọng VieNeu của cuốn này vừa bị xóa ("Xóa giọng đọc", DECISIONS 42): bỏ khỏi danh sách;
     // đang chọn giọng VieNeu thì đọc tiếp bằng giọng thường gần nhất.
@@ -214,6 +245,7 @@ export function setupVoice(info, host, hooks = {}, vieneu = null) {
       if (wasVieneu) {
         localStorage.setItem(voiceKey, chosen);
         player.setVoice(chosen, fallback);
+        showPitch();
       }
     },
     // Trang vừa hiện chương i với các đoạn `list`.

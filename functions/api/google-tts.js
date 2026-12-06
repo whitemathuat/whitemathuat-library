@@ -88,14 +88,15 @@ function mapGoogleError(status, detail) {
 }
 
 // Hỏi Google đọc MỘT mẩu chữ -> các byte MP3.
-async function synthesize(text, voiceId, key, fetchFn) {
+// pitch = cao độ (nửa cung, Google nhận -20..20); 0 thì không gửi (Chirp 3 HD không nhận pitch).
+async function synthesize(text, voiceId, key, fetchFn, pitch = 0) {
   const languageCode = voiceId.split("-").slice(0, 2).join("-"); // "vi-VN-Wavenet-A" -> "vi-VN"
   let res;
   try {
     res = await fetchFn(GOOGLE_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ input: { text }, voice: { languageCode, name: voiceId }, audioConfig: { audioEncoding: "MP3" } }),
+      body: JSON.stringify({ input: { text }, voice: { languageCode, name: voiceId }, audioConfig: { audioEncoding: "MP3", ...(pitch ? { pitch } : {}) } }),
     });
   } catch {
     throw googleError("google", "Không gọi được máy đọc Google, thử lại sau.", 502);
@@ -121,9 +122,9 @@ async function writeUsage(kv, key, usage, sleep) {
   }
 }
 
-// Phần chính: { text, voice } đã kiểm tra (functions/api/voice.js) -> Response audio/mpeg.
+// Phần chính: { text, voice, pitch } đã kiểm tra (functions/api/voice.js) -> Response audio/mpeg.
 // opts.now = giờ hiện tại, opts.sleep = hàm chờ (bài kiểm tra thay bằng chờ giả cho nhanh).
-export async function speakGoogle({ text, voice }, env, fetchFn = fetch, { now = Date.now(), sleep = pause } = {}) {
+export async function speakGoogle({ text, voice, pitch = 0 }, env, fetchFn = fetch, { now = Date.now(), sleep = pause } = {}) {
   const kind = findVoice(voice)?.kind;
   const key = String(env.GOOGLE_TTS_KEY ?? "").trim();
   if (!key) throw googleError("setup", "Giọng Google chưa được cài: chưa đặt khóa GOOGLE_TTS_KEY trên Cloudflare.", 503);
@@ -154,7 +155,7 @@ export async function speakGoogle({ text, voice }, env, fetchFn = fetch, { now =
   const parts = [];
   for (let n = 0; n < pieces.length; n++) {
     try {
-      parts.push(await synthesize(pieces[n], voice, key, fetchFn));
+      parts.push(await synthesize(pieces[n], voice, key, fetchFn, pitch));
     } catch (e) {
       const unused = pieces.slice(n).reduce((sum, p) => sum + billedChars(p), 0);
       try {

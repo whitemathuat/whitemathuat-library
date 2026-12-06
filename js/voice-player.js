@@ -22,7 +22,7 @@
 // (không tải về trước, không đếm lượt Azure/Google); đoạn đang đọc = starts (giây thật), bấm đoạn = tua.
 // Chương chưa có MP3 -> đọc chương đó bằng giọng dự phòng (fallback = giọng thường người dùng chọn gần nhất)
 // như mọi giọng khác, kèm một dòng nhắc; tới chương có MP3 thì tự quay lại MP3.
-import { makeChunks, paraAtTime, silentMp3, findVoice, backupVoices, isVieneuVoice, shortVoiceName } from "./voice-helpers.js";
+import { makeChunks, paraAtTime, silentMp3, findVoice, backupVoices, isVieneuVoice, shortVoiceName, canPitch } from "./voice-helpers.js";
 import { paraAtSecond } from "./vieneu-helpers.js";
 import { azureChars } from "./azure-usage.js";
 
@@ -33,11 +33,11 @@ export class VoiceError extends Error {
   }
 }
 
-// Hỏi máy chủ đọc một khúc chữ -> object URL của file MP3.
-export async function fetchVoice(text, voice) {
+// Hỏi máy chủ đọc một khúc chữ -> object URL của file MP3. pitch = cao độ (0 = giọng gốc).
+export async function fetchVoice(text, voice, pitch = 0) {
   let res;
   try {
-    res = await fetch("../api/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, voice }) });
+    res = await fetch("../api/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pitch ? { text, voice, pitch } : { text, voice }) });
   } catch {
     throw new VoiceError("network", "Không kết nối được máy đọc. Kiểm tra mạng rồi bấm phát lại.");
   }
@@ -52,7 +52,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // sleep = hàm chờ (bài kiểm tra thay bằng chờ ngắn cho nhanh).
 // vieneu = js/vieneu-source.js (không có -> không có giọng VieNeu); fallback = giọng thường dùng khi chương chưa có MP3.
-export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio = fetchVoice, sleep = wait, vieneu = null, fallback = null }) {
+// pitchOf(voice) = cao độ đã nhớ của một giọng (không có -> 0).
+export function createPlayer({ audio, host, events, voice, rate = 1, pitchOf = () => 0, fetchAudio = fetchVoice, sleep = wait, vieneu = null, fallback = null }) {
   const st = {
     chapter: 0, // chương đang nghe (đếm từ 0)
     para: 0, // đoạn đang nghe (data-i); bước C lưu cặp (chapter, para) để nghe tiếp trên máy khác
@@ -99,7 +100,8 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     }
   }
   const fallbackNote = () => `Chương này chưa có giọng VieNeu, đang đọc bằng ${shortVoiceName(ttsVoice())}.`;
-  const keyOf = (chunk) => `${activeVoice()}\n${chunk.text}`;
+  const pitchNow = () => (canPitch(activeVoice()) ? pitchOf(activeVoice()) : 0); // cao độ của giọng đang đọc
+  const keyOf = (chunk) => `${activeVoice()}\n${pitchNow()}\n${chunk.text}`;
   // Dòng nhắc khi đang đọc bằng giọng dự phòng, ví dụ "… bằng giọng Aoede của Google."
   const backupNote = () => `Azure hết lượt, đang đọc bằng giọng ${findVoice(st.backup).label.split(" · ")[0]} của Google.`;
   let googleQueue = Promise.resolve(); // hỏi Google lần lượt từng khúc (để máy chủ đếm chữ không bị lẫn)
@@ -119,13 +121,14 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
     const key = keyOf(chunk);
     if (!cache.has(key)) {
       const voice = activeVoice();
+      const pitch = pitchNow();
       let p;
       if (findVoice(voice)?.provider === "google") {
         // Giọng Google: chờ khúc trước xong mới hỏi khúc sau. Máy chủ đọc sổ đếm rồi ghi lại;
         // hai lần hỏi cùng lúc có thể cùng đọc một con số và đếm thiếu.
-        p = googleQueue.then(() => fetchAudio(chunk.text, voice));
+        p = googleQueue.then(() => fetchAudio(chunk.text, voice, pitch));
         googleQueue = p.catch(() => {});
-      } else p = fetchAudio(chunk.text, voice);
+      } else p = fetchAudio(chunk.text, voice, pitch);
       cache.set(key, p);
       p.then(() => {
         if (cache.get(key) === p) ready.add(key);
@@ -445,6 +448,19 @@ export function createPlayer({ audio, host, events, voice, rate = 1, fetchAudio 
       audio.currentTime = Math.min(Math.max(seconds, 0), audio.duration - 0.05);
       setPara(mp3Para(st.inAudio.mp3, audio.currentTime));
       return true;
+    },
+
+    // Cao độ của giọng vừa đổi (pitchOf đã trả số mới): bỏ các file cũ, đang nghe thì đọc lại từ đoạn hiện tại.
+    // Giọng đang đọc không đổi được cao độ (Chirp, VieNeu) -> không làm gì.
+    pitchChanged() {
+      if (!canPitch(activeVoice())) return;
+      st.token++;
+      hush();
+      prune([]);
+      st.chunks = [];
+      st.k = -1;
+      st.inAudio = null;
+      if (st.want) start(st.para);
     },
 
     // Đổi giọng: bỏ hết file của giọng cũ; đang nghe thì đọc lại từ đoạn hiện tại.
